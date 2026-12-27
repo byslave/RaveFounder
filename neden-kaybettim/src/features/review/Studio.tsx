@@ -161,8 +161,8 @@ export function Studio() {
 
       <footer className={view.game ? 'hidden' : 'border-t border-line'}>
         <p className="mx-auto w-full max-w-6xl px-4 py-4 text-sm text-muted sm:px-6">
-          Ücretsiz planda günde 2 inceleme. Puanlar Stockfish ile, seviye karşılaştırması Maia ile
-          senin tarayıcında yapılır. Örnek parti gerçek bir oyuncu değildir.
+          Puanlar Stockfish ile, seviye karşılaştırması Maia ile senin tarayıcında yapılır. Örnek
+          parti gerçek bir oyuncu değildir.
         </p>
       </footer>
     </div>
