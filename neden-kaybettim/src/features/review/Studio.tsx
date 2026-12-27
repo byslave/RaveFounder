@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { parsePgn, type ParsedGame, type PgnErrorCode } from '@/lib/pgn/parsePgn';
 import { ImportPanel } from './ImportPanel';
 import { PgnForm } from './PgnForm';
@@ -41,6 +41,20 @@ export function Studio() {
   const [orientation, setOrientation] = useState<'white' | 'black'>('white');
   const [reviewKey, setReviewKey] = useState('acilis');
   const view = override ?? stored;
+
+  useEffect(() => {
+    if (!view.game) return;
+    const root = document.documentElement;
+    const body = document.body;
+    const previousRoot = root.style.overflow;
+    const previousBody = body.style.overflow;
+    root.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    return () => {
+      root.style.overflow = previousRoot;
+      body.style.overflow = previousBody;
+    };
+  }, [view.game]);
 
   function openPgn(raw: string) {
     const parsed = parsePgn(raw);

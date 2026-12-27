@@ -108,7 +108,7 @@ export function ReviewPanel({
   return (
     <div className="mx-auto flex h-full min-h-0 w-full max-w-6xl flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(300px,400px)] lg:grid-rows-[minmax(0,1fr)] lg:gap-6">
       <section
-        className="flex shrink-0 flex-col gap-2 lg:col-start-1 lg:h-full lg:min-h-0 lg:overflow-hidden"
+        className="flex shrink-0 flex-col gap-2 lg:col-start-1 lg:h-full lg:min-h-0 lg:overflow-clip lg:[overflow-anchor:none]"
         aria-label="Tahta"
       >
         <div className="flex flex-col gap-2 lg:min-h-0 lg:flex-1">
@@ -164,7 +164,7 @@ export function ReviewPanel({
               {ply} / {total}
             </p>
           </div>
-          <p className="hidden text-sm leading-6 text-muted lg:block">
+          <p className="hidden h-12 text-sm leading-6 text-muted lg:block">
             Ok tuşları hamleyi değiştirir. F tahtayı çevirir. Hatalı hamlede tahta karar anına
             döner.
           </p>
@@ -249,7 +249,7 @@ export function ReviewPanel({
         <MoveList game={game} ply={ply} onPly={onPly} classes={classes} />
 
         {analyzed.length > 0 ? (
-          <div className="shrink-0 border-t border-line px-3 py-2">
+          <div className="h-16 shrink-0 overflow-hidden border-t border-line px-3 py-1">
             <EvalGraph moves={analyzed} ply={ply} onPly={onPly} />
           </div>
         ) : null}
@@ -304,6 +304,7 @@ function Control({
       type="button"
       disabled={disabled}
       aria-pressed={pressed}
+      onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
       className="inline-flex min-h-11 items-center justify-center rounded-md border border-line bg-raised px-3 text-sm font-medium text-ink hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40"
     >
