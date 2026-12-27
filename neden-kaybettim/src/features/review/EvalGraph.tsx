@@ -23,9 +23,9 @@ export function EvalGraph({ moves, ply, onPly }: EvalGraphProps) {
   ];
 
   return (
-    <div className="rounded-md bg-sunken px-3 py-3">
-      <p className="mb-2 text-xs uppercase tracking-wide text-muted">Beyazın kazanma şansı</p>
-      <div className="flex h-12 items-stretch gap-px" role="group" aria-label="Puan grafiği">
+    <div className="rounded-md bg-sunken px-3 py-1">
+      <p className="mb-1 text-xs uppercase tracking-wide text-muted">Beyazın kazanma şansı</p>
+      <div className="flex h-8 items-stretch gap-px" role="group" aria-label="Puan grafiği">
         {points.map((point) => (
           <button
             key={point.ply}
@@ -37,6 +37,7 @@ export function EvalGraph({ moves, ply, onPly }: EvalGraphProps) {
                 ? `Başlangıç, beyazın şansı yüzde ${Math.round(point.percent)}`
                 : `${point.ply}. yarı hamle, beyazın şansı yüzde ${Math.round(point.percent)}`
             }
+            onMouseDown={(event) => event.preventDefault()}
             onClick={() => onPly(point.ply)}
           >
             <span

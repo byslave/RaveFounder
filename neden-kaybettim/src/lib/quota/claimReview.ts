@@ -1,6 +1,7 @@
-import { planConfig, type PlayerPlan } from '@/config/analysis';
+import type { PlayerPlan } from '@/config/analysis';
 import { sql } from '@/lib/db';
 import { istanbulDay } from './day';
+import { readFreeDailyReviews } from './freeDailyReviews';
 
 export type ClaimResult = {
   allowed: boolean;
@@ -13,7 +14,8 @@ export async function claimReview(playerId: string): Promise<ClaimResult> {
   await sql('insert into players (id) values ($1) on conflict (id) do nothing', [playerId]);
   const players = await sql<{ plan: string }>('select plan from players where id = $1', [playerId]);
   const plan: PlayerPlan = players[0]?.plan === 'paid' ? 'paid' : 'free';
-  const limit = plan === 'paid' ? 100_000 : planConfig.freeDailyReviews;
+  const freeLimit = readFreeDailyReviews();
+  const limit = plan === 'paid' ? 100_000 : freeLimit;
   const rows = await sql<{ review_count: number }>(
     `insert into review_usage (player_id, day, review_count)
      values ($1, $2::date, 1)
@@ -28,14 +30,14 @@ export async function claimReview(playerId: string): Promise<ClaimResult> {
       allowed: false,
       plan,
       remaining: 0,
-      limit: plan === 'paid' ? null : planConfig.freeDailyReviews,
+      limit: plan === 'paid' ? null : freeLimit,
     };
   }
   const count = rows[0]?.review_count ?? limit;
   return {
     allowed: true,
     plan,
-    remaining: plan === 'paid' ? null : Math.max(0, planConfig.freeDailyReviews - count),
-    limit: plan === 'paid' ? null : planConfig.freeDailyReviews,
+    remaining: plan === 'paid' ? null : Math.max(0, freeLimit - count),
+    limit: plan === 'paid' ? null : freeLimit,
   };
 }

@@ -7,6 +7,7 @@ import { formatEval, whiteWinPercent } from '@/lib/analysis/score';
 import type { AnalyzedMove, PositionEval } from '@/lib/analysis/types';
 import { fenAt, kingInCheck, moveAt, type ParsedGame } from '@/lib/pgn/parsePgn';
 import { BoardView } from './BoardView';
+import { ClassSummary } from './ClassSummary';
 import { playerName, resultLabel, sideLabel } from './copy';
 import { EvalBar } from './EvalBar';
 import { EvalGraph } from './EvalGraph';
@@ -106,12 +107,12 @@ export function ReviewPanel({
   const runningLabel = progressLabel(state);
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 lg:grid lg:h-[calc(100dvh-6.5rem)] lg:grid-cols-[minmax(0,1fr)_minmax(300px,400px)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-6">
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-6xl flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(300px,400px)] lg:grid-rows-[minmax(0,1fr)] lg:gap-6">
       <section
-        className="contents lg:col-start-1 lg:row-span-2 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:gap-3 lg:overflow-hidden"
+        className="flex shrink-0 flex-col gap-2 lg:col-start-1 lg:h-full lg:min-h-0 lg:overflow-clip lg:[overflow-anchor:none]"
         aria-label="Tahta"
       >
-        <div className="sticky top-0 z-10 flex flex-col gap-3 bg-bg pb-2 lg:static lg:bg-transparent lg:pb-0">
+        <div className="flex flex-col gap-2 lg:min-h-0 lg:flex-1">
           <div className="flex items-stretch gap-2">
             <EvalBar
               whitePercent={whitePercent}
@@ -133,13 +134,19 @@ export function ReviewPanel({
               />
             </div>
           </div>
-          {decision ? (
-            <p className="text-sm leading-6 text-ink" role="status">
-              Yeşil ok, motorun bu konumda oynayacağı hamle
-              {decision.bestMoveSan ? ` (${decision.bestMoveSan})` : ''}. Oynanan hamle{' '}
-              {decision.san}. Tahta, kararın verildiği ana döndü.
-            </p>
-          ) : null}
+          <div className="h-24 shrink-0 overflow-y-auto [overflow-anchor:none]" role="status">
+            {decision ? (
+              <p className="text-sm leading-6 text-ink">
+                Yeşil ok, motorun bu konumda oynayacağı hamle
+                {decision.bestMoveSan ? ` (${decision.bestMoveSan})` : ''}. Oynanan hamle{' '}
+                {decision.san}. Tahta, kararın verildiği ana döndü.
+              </p>
+            ) : (
+              <p className="text-sm leading-6 text-muted">
+                Hatalı hamlede yeşil ok, motorun oynayacağı hamleyi gösterir.
+              </p>
+            )}
+          </div>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Hamle gezgini">
             <Control label="Başa" disabled={atStart} onClick={() => onPly(0)} />
             <Control label="Önceki" disabled={atStart} onClick={() => onPly(ply - 1)} />
@@ -158,7 +165,7 @@ export function ReviewPanel({
               {ply} / {total}
             </p>
           </div>
-          <p className="hidden text-sm leading-6 text-muted lg:block">
+          <p className="hidden h-12 text-sm leading-6 text-muted lg:block">
             Ok tuşları hamleyi değiştirir. F tahtayı çevirir. Hatalı hamlede tahta karar anına
             döner.
           </p>
@@ -168,7 +175,7 @@ export function ReviewPanel({
         </p>
       </section>
 
-      <section className="flex max-h-[70dvh] min-h-0 flex-col overflow-y-auto overscroll-contain rounded-md border border-line bg-raised lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:h-full lg:max-h-none">
+      <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-line bg-raised [overflow-anchor:none] lg:col-start-2 lg:h-full">
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-4 py-3">
           <div className="min-w-0">
             <p className="truncate text-sm font-medium">
@@ -240,10 +247,14 @@ export function ReviewPanel({
           </p>
         ) : null}
 
-        <MoveList game={game} ply={ply} onPly={onPly} classes={classes} />
+        {analyzed.length > 0 ? <ClassSummary moves={analyzed} focus={focus} /> : null}
+
+        <div className="mx-3 mb-2 flex min-h-28 flex-1 flex-col overflow-hidden rounded-md border border-line bg-sunken [overflow-anchor:none]">
+          <MoveList game={game} ply={ply} onPly={onPly} classes={classes} />
+        </div>
 
         {analyzed.length > 0 ? (
-          <div className="shrink-0 border-t border-line px-3 py-2">
+          <div className="h-16 shrink-0 overflow-hidden border-t border-line px-3 py-1">
             <EvalGraph moves={analyzed} ply={ply} onPly={onPly} />
           </div>
         ) : null}
@@ -298,6 +309,7 @@ function Control({
       type="button"
       disabled={disabled}
       aria-pressed={pressed}
+      onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
       className="inline-flex min-h-11 items-center justify-center rounded-md border border-line bg-raised px-3 text-sm font-medium text-ink hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40"
     >

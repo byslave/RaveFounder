@@ -57,7 +57,7 @@ export function BoardView({
   };
 
   return (
-    <div className="mx-auto w-full max-w-[min(100%,560px,calc(100dvh-16rem))] lg:max-w-[min(100%,640px,calc(100dvh-12rem))]">
+    <div className="mx-auto w-full max-w-[min(100%,560px,calc(100dvh-41rem))] lg:max-w-[min(100%,640px,calc(100dvh-20rem))]">
       <Chessboard options={options} />
     </div>
   );

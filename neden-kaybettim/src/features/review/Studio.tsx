@@ -33,7 +33,7 @@ function readStoredView(): View {
   return cachedView;
 }
 
-export function Studio() {
+export function Studio({ freeDailyReviews }: { freeDailyReviews: number }) {
   const stored = useSyncExternalStore(subscribe, readStoredView, () => emptyView);
   const [override, setOverride] = useState<View | null>(null);
   const [error, setError] = useState<PgnErrorCode | null>(null);
@@ -45,16 +45,14 @@ export function Studio() {
   useEffect(() => {
     if (!view.game) return;
     const root = document.documentElement;
-    const previous = root.style.overflow;
-    const desktop = window.matchMedia('(min-width: 1024px)');
-    function apply() {
-      root.style.overflow = desktop.matches ? 'hidden' : previous;
-    }
-    apply();
-    desktop.addEventListener('change', apply);
+    const body = document.body;
+    const previousRoot = root.style.overflow;
+    const previousBody = body.style.overflow;
+    root.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
     return () => {
-      desktop.removeEventListener('change', apply);
-      root.style.overflow = previous;
+      root.style.overflow = previousRoot;
+      body.style.overflow = previousBody;
     };
   }, [view.game]);
 
@@ -74,13 +72,7 @@ export function Studio() {
   }
 
   function changePly(next: number) {
-    const y = window.scrollY;
     setPly(next);
-    window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
-        if (window.scrollY !== y) window.scrollTo(0, y);
-      });
-    });
   }
 
   function closeGame() {
@@ -91,18 +83,25 @@ export function Studio() {
   }
 
   return (
-    <div className="flex min-h-full flex-col bg-bg text-ink">
+    <div
+      className={[
+        'flex flex-col bg-bg text-ink',
+        view.game ? 'h-dvh overflow-hidden' : 'min-h-full',
+      ].join(' ')}
+    >
       <a
         href="#icerik"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-10 focus:rounded-md focus:bg-raised focus:px-3 focus:py-2"
       >
         İçeriğe geç
       </a>
-      <header className="border-b border-line">
+      <header className="shrink-0 border-b border-line">
         <div
           className={[
-            'mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6',
-            view.game ? 'py-3' : 'py-5',
+            'mx-auto flex w-full max-w-6xl px-4 sm:px-6',
+            view.game
+              ? 'flex-row items-center justify-between gap-3 py-2'
+              : 'flex-col gap-4 py-5 sm:flex-row sm:items-center sm:justify-between',
           ].join(' ')}
         >
           <div>
@@ -128,7 +127,7 @@ export function Studio() {
         id="icerik"
         className={[
           'mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6',
-          view.game ? 'py-3' : 'py-6',
+          view.game ? 'flex min-h-0 flex-col overflow-hidden py-3' : 'py-6',
         ].join(' ')}
       >
         {view.game ? (
@@ -162,8 +161,9 @@ export function Studio() {
 
       <footer className={view.game ? 'hidden' : 'border-t border-line'}>
         <p className="mx-auto w-full max-w-6xl px-4 py-4 text-sm text-muted sm:px-6">
-          Ücretsiz planda günde 2 inceleme. Puanlar Stockfish ile, seviye karşılaştırması Maia ile
-          senin tarayıcında yapılır. Örnek parti gerçek bir oyuncu değildir.
+          Ücretsiz planda günde {freeDailyReviews} inceleme. Puanlar Stockfish ile, seviye
+          karşılaştırması Maia ile senin tarayıcında yapılır. Örnek parti gerçek bir oyuncu
+          değildir.
         </p>
       </footer>
     </div>

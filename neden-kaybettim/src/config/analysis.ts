@@ -28,8 +28,4 @@ export const analysisConfig = {
   endgameMaterial: 14,
 } as const;
 
-export const planConfig = {
-  freeDailyReviews: 2,
-} as const;
-
 export type PlayerPlan = 'free' | 'paid';
