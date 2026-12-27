@@ -249,7 +249,9 @@ export function ReviewPanel({
 
         {analyzed.length > 0 ? <ClassSummary moves={analyzed} focus={focus} /> : null}
 
-        <MoveList game={game} ply={ply} onPly={onPly} classes={classes} />
+        <div className="mx-3 mb-2 flex min-h-28 flex-1 flex-col overflow-hidden rounded-md border border-line bg-sunken [overflow-anchor:none]">
+          <MoveList game={game} ply={ply} onPly={onPly} classes={classes} />
+        </div>
 
         {analyzed.length > 0 ? (
           <div className="h-16 shrink-0 overflow-hidden border-t border-line px-3 py-1">

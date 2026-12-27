@@ -44,3 +44,8 @@ body {
   background: var(--bg);
   color: var(--ink);
 }
+
+.hamle-listesi {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
