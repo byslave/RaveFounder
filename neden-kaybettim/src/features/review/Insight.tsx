@@ -35,7 +35,7 @@ export function Insight({
   const current = moves.find((move) => move.ply === ply) ?? null;
 
   return (
-    <div className="flex max-h-64 min-h-0 shrink flex-col gap-2 overflow-hidden border-b border-line px-4 py-2 [overflow-anchor:none] lg:max-h-[22rem]">
+    <div className="flex max-h-56 min-h-0 shrink flex-col gap-2 overflow-hidden border-b border-line px-4 py-2 [overflow-anchor:none] lg:max-h-[18rem]">
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Hangi taraf incelensin">
           <SideButton label="Beyazı incele" pressed={focus === 'w'} onClick={() => onFocus('w')} />

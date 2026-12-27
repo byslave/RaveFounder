@@ -7,6 +7,7 @@ import { formatEval, whiteWinPercent } from '@/lib/analysis/score';
 import type { AnalyzedMove, PositionEval } from '@/lib/analysis/types';
 import { fenAt, kingInCheck, moveAt, type ParsedGame } from '@/lib/pgn/parsePgn';
 import { BoardView } from './BoardView';
+import { ClassSummary } from './ClassSummary';
 import { playerName, resultLabel, sideLabel } from './copy';
 import { EvalBar } from './EvalBar';
 import { EvalGraph } from './EvalGraph';
@@ -245,6 +246,8 @@ export function ReviewPanel({
             {runningLabel}
           </p>
         ) : null}
+
+        {analyzed.length > 0 ? <ClassSummary moves={analyzed} focus={focus} /> : null}
 
         <MoveList game={game} ply={ply} onPly={onPly} classes={classes} />
 
