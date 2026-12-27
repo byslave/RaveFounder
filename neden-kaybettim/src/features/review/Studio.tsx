@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { parsePgn, type ParsedGame, type PgnErrorCode } from '@/lib/pgn/parsePgn';
 import { ImportPanel } from './ImportPanel';
 import { PgnForm } from './PgnForm';
@@ -42,22 +42,6 @@ export function Studio() {
   const [reviewKey, setReviewKey] = useState('acilis');
   const view = override ?? stored;
 
-  useEffect(() => {
-    if (!view.game) return;
-    const root = document.documentElement;
-    const previous = root.style.overflow;
-    const desktop = window.matchMedia('(min-width: 1024px)');
-    function apply() {
-      root.style.overflow = desktop.matches ? 'hidden' : previous;
-    }
-    apply();
-    desktop.addEventListener('change', apply);
-    return () => {
-      desktop.removeEventListener('change', apply);
-      root.style.overflow = previous;
-    };
-  }, [view.game]);
-
   function openPgn(raw: string) {
     const parsed = parsePgn(raw);
     if (!parsed.ok) {
@@ -74,13 +58,7 @@ export function Studio() {
   }
 
   function changePly(next: number) {
-    const y = window.scrollY;
     setPly(next);
-    window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
-        if (window.scrollY !== y) window.scrollTo(0, y);
-      });
-    });
   }
 
   function closeGame() {
@@ -91,18 +69,25 @@ export function Studio() {
   }
 
   return (
-    <div className="flex min-h-full flex-col bg-bg text-ink">
+    <div
+      className={[
+        'flex flex-col bg-bg text-ink',
+        view.game ? 'h-dvh overflow-hidden' : 'min-h-full',
+      ].join(' ')}
+    >
       <a
         href="#icerik"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-10 focus:rounded-md focus:bg-raised focus:px-3 focus:py-2"
       >
         İçeriğe geç
       </a>
-      <header className="border-b border-line">
+      <header className="shrink-0 border-b border-line">
         <div
           className={[
-            'mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6',
-            view.game ? 'py-3' : 'py-5',
+            'mx-auto flex w-full max-w-6xl px-4 sm:px-6',
+            view.game
+              ? 'flex-row items-center justify-between gap-3 py-2'
+              : 'flex-col gap-4 py-5 sm:flex-row sm:items-center sm:justify-between',
           ].join(' ')}
         >
           <div>
@@ -128,7 +113,7 @@ export function Studio() {
         id="icerik"
         className={[
           'mx-auto w-full max-w-6xl flex-1 px-4 sm:px-6',
-          view.game ? 'py-3' : 'py-6',
+          view.game ? 'flex min-h-0 flex-col overflow-hidden py-3' : 'py-6',
         ].join(' ')}
       >
         {view.game ? (

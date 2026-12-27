@@ -35,7 +35,7 @@ export function Insight({
   const current = moves.find((move) => move.ply === ply) ?? null;
 
   return (
-    <div className="flex max-h-[min(56dvh,26rem)] shrink-0 flex-col gap-2 overflow-y-auto overscroll-contain border-b border-line px-4 py-3">
+    <div className="flex max-h-24 shrink-0 flex-col gap-2 overflow-y-auto overscroll-contain border-b border-line px-4 py-3 [overflow-anchor:none] lg:max-h-[min(42dvh,22rem)]">
       <div className="flex flex-wrap gap-2" role="group" aria-label="Hangi taraf incelensin">
         <SideButton label="Beyazı incele" pressed={focus === 'w'} onClick={() => onFocus('w')} />
         <SideButton label="Siyahı incele" pressed={focus === 'b'} onClick={() => onFocus('b')} />
@@ -105,12 +105,20 @@ export function Insight({
           ))}
         </ol>
       ) : null}
-      {current && !moments.some((moment) => moment.ply === current.ply) ? (
-        <p className="text-sm leading-6 text-muted">
-          Bu hamle: {classLabel[current.classification]}. {explainMove(current)} Sonuç puanı:{' '}
-          {formatEval(current.evalAfter)}.
-        </p>
-      ) : null}
+      <div className="h-24 shrink-0 overflow-y-auto [overflow-anchor:none]">
+        {current && !moments.some((moment) => moment.ply === current.ply) ? (
+          <p className="text-sm leading-6 text-muted">
+            Bu hamle: {classLabel[current.classification]}. {explainMove(current)} Sonuç puanı:{' '}
+            {formatEval(current.evalAfter)}.
+          </p>
+        ) : (
+          <p className="text-sm leading-6 text-muted">
+            {current
+              ? 'Bu hamle yukarıdaki kritik anlarda anlatılıyor.'
+              : 'Başlangıç konumu. Bir hamle seçince not burada durur.'}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

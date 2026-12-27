@@ -21,14 +21,14 @@ export function MoveList({ game, ply, onPly, classes }: MoveListProps) {
     const active = activeRef.current;
     const list = listRef.current;
     if (!active || !list) return;
-    const pageY = window.scrollY;
     const headerHeight = headerRef.current?.offsetHeight ?? 0;
-    const frame = list.getBoundingClientRect();
-    const box = active.getBoundingClientRect();
-    const visibleTop = frame.top + headerHeight;
-    if (box.top < visibleTop) list.scrollTop -= visibleTop - box.top + 8;
-    else if (box.bottom > frame.bottom) list.scrollTop += box.bottom - frame.bottom + 8;
-    if (window.scrollY !== pageY) window.scrollTo(0, pageY);
+    const top = offsetWithin(active, list);
+    const bottom = top + active.offsetHeight;
+    if (top < list.scrollTop + headerHeight) {
+      list.scrollTop = Math.max(0, top - headerHeight);
+    } else if (bottom > list.scrollTop + list.clientHeight) {
+      list.scrollTop = bottom - list.clientHeight;
+    }
   }, [ply]);
 
   const rows: { number: number; white: number; black: number | null }[] = [];
@@ -43,7 +43,7 @@ export function MoveList({ game, ply, onPly, classes }: MoveListProps) {
   return (
     <nav
       ref={listRef}
-      className="min-h-24 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none]"
+      className="relative min-h-32 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none]"
       aria-label="Hamle listesi"
     >
       <div
@@ -95,6 +95,16 @@ export function MoveList({ game, ply, onPly, classes }: MoveListProps) {
       </div>
     </nav>
   );
+}
+
+function offsetWithin(element: HTMLElement, ancestor: HTMLElement): number {
+  let top = 0;
+  let node: HTMLElement | null = element;
+  while (node && node !== ancestor) {
+    top += node.offsetTop;
+    node = node.offsetParent instanceof HTMLElement ? node.offsetParent : null;
+  }
+  return top;
 }
 
 function MoveButton({

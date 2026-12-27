@@ -106,12 +106,12 @@ export function ReviewPanel({
   const runningLabel = progressLabel(state);
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 lg:grid lg:h-[calc(100dvh-6.5rem)] lg:grid-cols-[minmax(0,1fr)_minmax(300px,400px)] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-6">
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-6xl flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(300px,400px)] lg:grid-rows-[minmax(0,1fr)] lg:gap-6">
       <section
-        className="contents lg:col-start-1 lg:row-span-2 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:gap-3 lg:overflow-hidden"
+        className="flex shrink-0 flex-col gap-2 lg:col-start-1 lg:h-full lg:min-h-0 lg:overflow-hidden"
         aria-label="Tahta"
       >
-        <div className="sticky top-0 z-10 flex flex-col gap-3 bg-bg pb-2 lg:static lg:bg-transparent lg:pb-0">
+        <div className="flex flex-col gap-2 lg:min-h-0 lg:flex-1">
           <div className="flex items-stretch gap-2">
             <EvalBar
               whitePercent={whitePercent}
@@ -133,13 +133,19 @@ export function ReviewPanel({
               />
             </div>
           </div>
-          {decision ? (
-            <p className="text-sm leading-6 text-ink" role="status">
-              Yeşil ok, motorun bu konumda oynayacağı hamle
-              {decision.bestMoveSan ? ` (${decision.bestMoveSan})` : ''}. Oynanan hamle{' '}
-              {decision.san}. Tahta, kararın verildiği ana döndü.
-            </p>
-          ) : null}
+          <div className="h-24 shrink-0 overflow-y-auto [overflow-anchor:none]" role="status">
+            {decision ? (
+              <p className="text-sm leading-6 text-ink">
+                Yeşil ok, motorun bu konumda oynayacağı hamle
+                {decision.bestMoveSan ? ` (${decision.bestMoveSan})` : ''}. Oynanan hamle{' '}
+                {decision.san}. Tahta, kararın verildiği ana döndü.
+              </p>
+            ) : (
+              <p className="text-sm leading-6 text-muted">
+                Hatalı hamlede yeşil ok, motorun oynayacağı hamleyi gösterir.
+              </p>
+            )}
+          </div>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Hamle gezgini">
             <Control label="Başa" disabled={atStart} onClick={() => onPly(0)} />
             <Control label="Önceki" disabled={atStart} onClick={() => onPly(ply - 1)} />
@@ -168,7 +174,7 @@ export function ReviewPanel({
         </p>
       </section>
 
-      <section className="flex max-h-[70dvh] min-h-0 flex-col overflow-y-auto overscroll-contain rounded-md border border-line bg-raised lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:h-full lg:max-h-none">
+      <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-line bg-raised [overflow-anchor:none] lg:col-start-2 lg:h-full">
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-4 py-3">
           <div className="min-w-0">
             <p className="truncate text-sm font-medium">
