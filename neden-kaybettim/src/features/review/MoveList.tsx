@@ -43,7 +43,7 @@ export function MoveList({ game, ply, onPly, classes }: MoveListProps) {
   return (
     <nav
       ref={listRef}
-      className="relative min-h-28 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none]"
+      className="relative min-h-28 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none] lg:min-h-0"
       aria-label="Hamle listesi"
     >
       <div

@@ -33,7 +33,7 @@ function readStoredView(): View {
   return cachedView;
 }
 
-export function Studio() {
+export function Studio({ freeDailyReviews }: { freeDailyReviews: number }) {
   const stored = useSyncExternalStore(subscribe, readStoredView, () => emptyView);
   const [override, setOverride] = useState<View | null>(null);
   const [error, setError] = useState<PgnErrorCode | null>(null);
@@ -161,8 +161,9 @@ export function Studio() {
 
       <footer className={view.game ? 'hidden' : 'border-t border-line'}>
         <p className="mx-auto w-full max-w-6xl px-4 py-4 text-sm text-muted sm:px-6">
-          Puanlar Stockfish ile, seviye karşılaştırması Maia ile senin tarayıcında yapılır. Örnek
-          parti gerçek bir oyuncu değildir.
+          Ücretsiz planda günde {freeDailyReviews} inceleme. Puanlar Stockfish ile, seviye
+          karşılaştırması Maia ile senin tarayıcında yapılır. Örnek parti gerçek bir oyuncu
+          değildir.
         </p>
       </footer>
     </div>

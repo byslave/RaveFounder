@@ -269,7 +269,7 @@ export function ReviewPanel({
 }
 
 function progressLabel(state: ReturnType<typeof useAnalysis>['state']): string | null {
-  if (state.phase === 'starting') return 'İnceleme başlıyor…';
+  if (state.phase === 'starting') return 'İnceleme hakkı kontrol ediliyor…';
   if (state.phase === 'running') return `Motor bakıyor: ${state.done} / ${state.total} konum`;
   if (state.phase === 'ready' && state.stopped)
     return 'İnceleme durdu. Şu ana kadarki hatalar duruyor.';

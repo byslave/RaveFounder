@@ -31,13 +31,18 @@ function claimOnce(key: string): Promise<Claim> {
     .then(async (response) => {
       const body = (await response.json().catch(() => ({}))) as {
         remaining?: number | null;
+        limit?: number | null;
         error?: string;
       };
       if (response.status === 429) {
+        const limit = typeof body.limit === 'number' ? body.limit : null;
         return {
           ok: false as const,
           limited: true,
-          message: 'Bugün 2 ücretsiz inceleme hakkın doldu.',
+          message:
+            limit === null
+              ? 'Bugünkü ücretsiz inceleme hakkın doldu.'
+              : `Bugün ${limit} ücretsiz inceleme hakkın doldu.`,
         };
       }
       if (response.status === 401) {
