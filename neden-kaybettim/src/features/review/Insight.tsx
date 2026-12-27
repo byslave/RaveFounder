@@ -1,5 +1,4 @@
-import { explainMoments, explainMove, pickCritical } from '@/lib/analysis/report';
-import { formatEval } from '@/lib/analysis/score';
+import { explainMoments, pickCritical } from '@/lib/analysis/report';
 import type { AnalyzedMove } from '@/lib/analysis/types';
 import type { MaiaRating } from '@/lib/engines/maia/maiaEngine';
 import { classColor, classLabel } from './labels';
@@ -32,8 +31,6 @@ export function Insight({
 }: InsightProps) {
   const moments = pickCritical(moves, focus);
   const explanation = explainMoments(moments, { side: focus, result });
-  const current = moves.find((move) => move.ply === ply) ?? null;
-
   return (
     <div className="flex max-h-56 min-h-0 shrink flex-col gap-2 overflow-hidden border-b border-line px-4 py-2 [overflow-anchor:none] lg:max-h-[18rem]">
       <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -103,20 +100,6 @@ export function Insight({
             ))}
           </ol>
         ) : null}
-      </div>
-      <div className="h-16 shrink-0 overflow-y-auto [overflow-anchor:none] lg:h-20">
-        {current && !moments.some((moment) => moment.ply === current.ply) ? (
-          <p className="text-sm leading-6 text-muted">
-            Bu hamle: {classLabel[current.classification]}. {explainMove(current)} Sonuç puanı:{' '}
-            {formatEval(current.evalAfter)}.
-          </p>
-        ) : (
-          <p className="text-sm leading-6 text-muted">
-            {current
-              ? 'Bu hamle yukarıdaki kritik anlarda anlatılıyor.'
-              : 'Başlangıç konumu. Bir hamle seçince not burada durur.'}
-          </p>
-        )}
       </div>
     </div>
   );

@@ -8,6 +8,7 @@ import type { AnalyzedMove, PositionEval } from '@/lib/analysis/types';
 import { fenAt, kingInCheck, moveAt, type ParsedGame } from '@/lib/pgn/parsePgn';
 import { BoardView } from './BoardView';
 import { ClassSummary } from './ClassSummary';
+import { CoachBubble } from './CoachBubble';
 import { playerName, resultLabel, sideLabel } from './copy';
 import { EvalBar } from './EvalBar';
 import { EvalGraph } from './EvalGraph';
@@ -147,11 +148,15 @@ export function ReviewPanel({
               </p>
             )}
           </div>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Hamle gezgini">
-            <Control label="Başa" disabled={atStart} onClick={() => onPly(0)} />
-            <Control label="Önceki" disabled={atStart} onClick={() => onPly(ply - 1)} />
-            <Control label="Sonraki" disabled={atEnd} onClick={() => onPly(ply + 1)} />
-            <Control label="Sona" disabled={atEnd} onClick={() => onPly(total)} />
+          <MoveNav
+            ply={ply}
+            total={total}
+            atStart={atStart}
+            atEnd={atEnd}
+            onPly={onPly}
+            bordered={false}
+          />
+          <div className="flex flex-wrap gap-2">
             <Control
               label={orientation === 'white' ? 'Siyahın gözünden' : 'Beyazın gözünden'}
               disabled={false}
@@ -161,9 +166,6 @@ export function ReviewPanel({
             {state.phase === 'running' ? (
               <Control label="Durdur" disabled={false} onClick={stop} />
             ) : null}
-            <p className="inline-flex min-h-11 items-center px-1 text-sm text-muted">
-              {ply} / {total}
-            </p>
           </div>
           <p className="hidden h-12 text-sm leading-6 text-muted lg:block">
             Ok tuşları hamleyi değiştirir. F tahtayı çevirir. Hatalı hamlede tahta karar anına
@@ -210,6 +212,12 @@ export function ReviewPanel({
             Birden fazla parti yapıştırdın. Şimdilik yalnız ilkini açtım.
           </p>
         ) : null}
+
+        <CoachBubble
+          move={played}
+          ply={ply}
+          pending={state.phase === 'starting' || state.phase === 'running'}
+        />
 
         {state.phase === 'limited' || state.phase === 'error' ? (
           <div className="shrink-0 border-b border-line px-4 py-3">
@@ -268,6 +276,8 @@ export function ReviewPanel({
           </a>{' '}
           ve Maia, GPL-3.0. Küçük hata 10, hata 20, büyük hata 30.
         </p>
+
+        <MoveNav ply={ply} total={total} atStart={atStart} atEnd={atEnd} onPly={onPly} />
       </section>
     </div>
   );
@@ -291,6 +301,74 @@ function evalAt(moves: AnalyzedMove[], ply: number): PositionEval | null {
   if (moves.length === 0) return null;
   if (ply <= 0) return moves[0]?.evalBefore ?? null;
   return moves.find((move) => move.ply === ply)?.evalAfter ?? null;
+}
+
+function MoveNav({
+  ply,
+  total,
+  atStart,
+  atEnd,
+  onPly,
+  bordered = true,
+}: {
+  ply: number;
+  total: number;
+  atStart: boolean;
+  atEnd: boolean;
+  onPly: (ply: number) => void;
+  bordered?: boolean;
+}) {
+  return (
+    <div
+      className={[
+        'flex shrink-0 items-center justify-center gap-2 px-3 py-2',
+        bordered ? 'border-t border-line' : '',
+      ].join(' ')}
+      role="group"
+      aria-label="Hamle gezgini"
+    >
+      <NavButton label="Başa" disabled={atStart} onClick={() => onPly(0)}>
+        |‹
+      </NavButton>
+      <NavButton label="Önceki" disabled={atStart} onClick={() => onPly(ply - 1)}>
+        ‹
+      </NavButton>
+      <NavButton label="Sonraki" disabled={atEnd} onClick={() => onPly(ply + 1)}>
+        ›
+      </NavButton>
+      <NavButton label="Sona" disabled={atEnd} onClick={() => onPly(total)}>
+        ›|
+      </NavButton>
+      <p className="min-w-14 text-center text-sm text-muted">
+        {ply} / {total}
+      </p>
+    </div>
+  );
+}
+
+function NavButton({
+  label,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  disabled: boolean;
+  onClick: () => void;
+  children: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={onClick}
+      className="inline-flex size-11 items-center justify-center rounded-md border border-line bg-raised text-lg text-ink hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-40"
+    >
+      {children}
+    </button>
+  );
 }
 
 function Control({
