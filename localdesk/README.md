@@ -1,0 +1,78 @@
+# LocalDesk AI v0.1
+
+Türk muhasebe ofisi için yerel masaüstü asistan prototipi. Uygulama kendi penceresinde açılır, FastAPI backend'e bağlanır ve yanıtları Ollama üzerindeki `qwen3:4b` modelinden alır.
+
+Bu klasör, depo kökündeki PULSE uygulamasından ve `neden-kaybettim` uygulamasından ayrıdır.
+
+## Gizlilik
+
+- OpenAI, Anthropic, Gemini veya Ollama cloud modeli kullanılmaz.
+- PDF içeriği dış servise gönderilmez.
+- Backend yalnızca `127.0.0.1` dinler.
+- Yüklenen PDF metni çıkarıldıktan sonra silinir; belge parçaları yalnızca oturum belleğinde tutulur.
+- Belge metni talimat olarak uygulanmaz.
+- Sayfa referansları model çıktısından değil, retrieval metadata'sından gelir.
+
+## Geliştirme
+
+Python 3.11+, Node.js 22+, Ollama ve `qwen3:4b` gerekir.
+
+```bash
+cd localdesk/backend
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/pytest
+```
+
+Windows:
+
+```powershell
+cd localdesk\backend
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\pytest
+```
+
+Ayrı bir terminalde Ollama:
+
+```bash
+set OLLAMA_NO_CLOUD=1
+ollama serve
+ollama pull qwen3:4b
+```
+
+Masaüstü uygulama:
+
+```bash
+cd localdesk
+npm install
+npm --prefix frontend install
+```
+
+Linux/macOS geliştirme kabuğu için backend sanal ortamı hazır olduktan sonra:
+
+```bash
+npm run build
+LOCALDESK_DEV=0 npm start
+```
+
+Geliştirmede Vite ile çalıştırmak için üç süreç gerekir: backend, `npm --prefix frontend run dev`, ardından `LOCALDESK_DEV=1 npm run build:electron && electron .`
+
+## Windows installer
+
+PyInstaller Windows ikilisini yalnızca Windows üzerinde üretir. Kurulum dosyası Windows 11 x64 makinede üretilmelidir:
+
+```powershell
+cd localdesk
+powershell -ExecutionPolicy Bypass -File packaging\build-windows.ps1
+```
+
+Beklenen çıktı: `localdesk/release/LocalDesk-AI-Setup-0.1.0.exe`
+
+Installer Ollama'yı ve `qwen3:4b` modelini içermez. Ollama yoksa kurulum yönergesi gösterir. Model yoksa `ollama pull qwen3:4b` komutunu hatırlatır. Bulut modele geçmez.
+
+Bu prototip temiz bir Windows ortamında kurulup açılmadan taşınabilir veya üretime hazır sayılmaz.
+
+## Test belgesi
+
+`tests/ornek-belge.pdf` sentetik örnektir. Gerçek müşteri belgesi kullanmayın. On Türkçe soru `tests/questions.json` içindedir; ikisinin yanıtı belgede yoktur.

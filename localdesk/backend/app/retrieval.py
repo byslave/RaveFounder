@@ -1,0 +1,103 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+import math
+
+from app.config import CHUNK_OVERLAP, CHUNK_SIZE, MAX_CONTEXT_CHARS
+from app.pdf_extract import PageText
+from app.turkish import tokenize, tokens_match
+
+
+@dataclass(frozen=True)
+class Chunk:
+    page: int
+    text: str
+
+
+def chunks_from_pages(pages: list[PageText]) -> list[Chunk]:
+    chunks: list[Chunk] = []
+    for page in pages:
+        text = " ".join(page.text.split())
+        if not text:
+            continue
+        if len(text) <= CHUNK_SIZE:
+            chunks.append(Chunk(page=page.page, text=text))
+            continue
+        start = 0
+        while start < len(text):
+            end = min(len(text), start + CHUNK_SIZE)
+            chunks.append(Chunk(page=page.page, text=text[start:end]))
+            if end == len(text):
+                break
+            start = max(end - CHUNK_OVERLAP, start + 1)
+    return chunks
+
+
+def retrieve(question: str, chunks: list[Chunk], limit: int = 3) -> list[Chunk]:
+    query_tokens = tokenize(question)
+    if not query_tokens or not chunks:
+        return []
+
+    document_tokens = [tokenize(chunk.text) for chunk in chunks]
+    avg_len = sum(len(tokens) for tokens in document_tokens) / len(document_tokens)
+    doc_freq = _document_frequency(query_tokens, document_tokens)
+    scored: list[tuple[float, float, Chunk]] = []
+
+    for chunk, tokens in zip(chunks, document_tokens, strict=True):
+        matched = _matched_query_tokens(query_tokens, tokens)
+        coverage = len(matched) / len(query_tokens)
+        if coverage < 0.5:
+            continue
+        score = _bm25(query_tokens, tokens, doc_freq, len(chunks), avg_len)
+        if score <= 0:
+            continue
+        scored.append((score, coverage, chunk))
+
+    scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    selected: list[Chunk] = []
+    used_chars = 0
+    for _score, _coverage, chunk in scored[:limit]:
+        if used_chars + len(chunk.text) > MAX_CONTEXT_CHARS and selected:
+            break
+        selected.append(chunk)
+        used_chars += len(chunk.text)
+    return selected
+
+
+def _document_frequency(query_tokens: list[str], document_tokens: list[list[str]]) -> dict[str, int]:
+    frequencies: dict[str, int] = {}
+    for token in query_tokens:
+        frequencies[token] = sum(
+            1 for tokens in document_tokens if any(tokens_match(token, candidate) for candidate in tokens)
+        )
+    return frequencies
+
+
+def _matched_query_tokens(query_tokens: list[str], document_tokens: list[str]) -> set[str]:
+    return {
+        token
+        for token in query_tokens
+        if any(tokens_match(token, candidate) for candidate in document_tokens)
+    }
+
+
+def _bm25(
+    query_tokens: list[str],
+    document_tokens: list[str],
+    doc_freq: dict[str, int],
+    corpus_size: int,
+    avg_len: float,
+    k1: float = 1.5,
+    b: float = 0.75,
+) -> float:
+    score = 0.0
+    doc_len = max(len(document_tokens), 1)
+    for token in query_tokens:
+        tf = sum(1 for candidate in document_tokens if tokens_match(token, candidate))
+        if tf == 0:
+            continue
+        df = doc_freq.get(token, 0)
+        idf = math.log((corpus_size - df + 0.5) / (df + 0.5) + 1)
+        denom = tf + k1 * (1 - b + b * doc_len / max(avg_len, 1))
+        score += idf * (tf * (k1 + 1)) / denom
+    return score

@@ -1,0 +1,52 @@
+[
+  {
+    "question": "Şirketin unvanı nedir?",
+    "expected_pages": [1],
+    "expected_answer_contains": ["Marmara Denetim"]
+  },
+  {
+    "question": "Vergi kimlik numarası nedir?",
+    "expected_pages": [1],
+    "expected_answer_contains": ["1234567890"]
+  },
+  {
+    "question": "2025 yılı genel KDV oranı nedir?",
+    "expected_pages": [2],
+    "expected_answer_contains": ["yüzde 20"]
+  },
+  {
+    "question": "İndirimli KDV oranı hangi teslimlere uygulanır?",
+    "expected_pages": [2],
+    "expected_answer_contains": ["gıda"]
+  },
+  {
+    "question": "Ofiste kaç çalışan vardır?",
+    "expected_pages": [3],
+    "expected_answer_contains": ["16"]
+  },
+  {
+    "question": "Yıllık izin süresi kaç gündür?",
+    "expected_pages": [3],
+    "expected_answer_contains": ["14"]
+  },
+  {
+    "question": "Ofis adresi neresidir?",
+    "expected_pages": [4],
+    "expected_answer_contains": ["Kadıköy"]
+  },
+  {
+    "question": "Kurumlar vergisi beyannamesi ne zamana kadar verilir?",
+    "expected_pages": [5],
+    "expected_answer_contains": ["dördüncü ayın"]
+  },
+  {
+    "question": "Şirketin Ankara şubesi hangi tarihte açılmıştır?",
+    "expected_pages": [],
+    "expected_answer_contains": []
+  },
+  {
+    "question": "E-fatura zorunluluk limiti kaç TL'dir?",
+    "expected_pages": [],
+    "expected_answer_contains": []
+  }
+]
