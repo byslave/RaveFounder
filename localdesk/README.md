@@ -58,6 +58,8 @@ LOCALDESK_DEV=0 npm start
 
 Geliştirmede Vite ile çalıştırmak için üç süreç gerekir: backend, `npm --prefix frontend run dev`, ardından `LOCALDESK_DEV=1 npm run build:electron && electron .`
 
+PDF eklemek için sohbet kutusundaki ataş simgesini kullanın veya dosyayı sohbet alanına bırakın. Sol panel başlıktaki ok ile kapanıp açılır. Belge yüklüyken "nasılsın" gibi genel sohbet belge sorusu sayılmaz.
+
 ## Windows installer
 
 PyInstaller Windows ikilisini yalnızca Windows üzerinde üretir. Kurulum dosyası Windows 11 x64 makinede üretilmelidir:

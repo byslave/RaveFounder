@@ -37,6 +37,46 @@ textarea {
   min-height: 100vh;
 }
 
+.shell.sidebar-collapsed {
+  grid-template-columns: 1fr;
+}
+
+.shell.sidebar-collapsed .sidebar {
+  display: none;
+}
+
+.sidebar-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.icon-button,
+.attach-button {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.chat.dragging {
+  outline: 1px dashed var(--accent);
+  outline-offset: -8px;
+}
+
+.drop-hint {
+  align-self: center;
+  padding: 10px 14px;
+  border: 1px dashed var(--accent);
+  color: var(--accent-2);
+}
+
 .sidebar {
   display: flex;
   flex-direction: column;
@@ -130,6 +170,9 @@ h1 {
 }
 
 .chat-header {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
   padding: 24px 28px 16px;
   border-bottom: 1px solid var(--line);
 }
@@ -173,10 +216,17 @@ h1 {
 
 .composer {
   display: grid;
-  grid-template-columns: 1fr 120px;
+  grid-template-columns: 40px 1fr 120px;
   gap: 12px;
   padding: 16px 28px 24px;
   border-top: 1px solid var(--line);
+  align-items: end;
+}
+
+.attach-button {
+  display: grid;
+  place-items: center;
+  color: var(--accent-2);
 }
 
 .composer textarea {

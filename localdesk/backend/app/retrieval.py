@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import math
 
 from app.config import CHUNK_OVERLAP, CHUNK_SIZE, MAX_CONTEXT_CHARS
+from app.intent import synonyms_for
 from app.pdf_extract import PageText
 from app.turkish import tokenize, tokens_match
 
@@ -68,7 +69,7 @@ def _document_frequency(query_tokens: list[str], document_tokens: list[list[str]
     frequencies: dict[str, int] = {}
     for token in query_tokens:
         frequencies[token] = sum(
-            1 for tokens in document_tokens if any(tokens_match(token, candidate) for candidate in tokens)
+            1 for tokens in document_tokens if _token_matches_document(token, tokens)
         )
     return frequencies
 
@@ -77,7 +78,7 @@ def _matched_query_tokens(query_tokens: list[str], document_tokens: list[str]) -
     return {
         token
         for token in query_tokens
-        if any(tokens_match(token, candidate) for candidate in document_tokens)
+        if _token_matches_document(token, document_tokens)
     }
 
 
@@ -93,7 +94,7 @@ def _bm25(
     score = 0.0
     doc_len = max(len(document_tokens), 1)
     for token in query_tokens:
-        tf = sum(1 for candidate in document_tokens if tokens_match(token, candidate))
+        tf = sum(1 for candidate in document_tokens if _token_matches_document(token, [candidate]))
         if tf == 0:
             continue
         df = doc_freq.get(token, 0)
@@ -101,3 +102,8 @@ def _bm25(
         denom = tf + k1 * (1 - b + b * doc_len / max(avg_len, 1))
         score += idf * (tf * (k1 + 1)) / denom
     return score
+
+
+def _token_matches_document(query_token: str, document_tokens: list[str]) -> bool:
+    candidates = [query_token, *synonyms_for(query_token)]
+    return any(tokens_match(candidate, document_token) for candidate in candidates for document_token in document_tokens)

@@ -34,6 +34,19 @@ STOPWORDS = {
     "ve",
     "veya",
     "ya",
+    "pdf",
+    "belge",
+    "belgede",
+    "dosya",
+    "yüklenen",
+    "yuklenen",
+    "şöyle",
+    "soyle",
+    "bul",
+    "listele",
+    "göster",
+    "goster",
+    "anlat",
 }
 
 

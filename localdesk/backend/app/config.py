@@ -20,7 +20,7 @@ ALLOWED_ORIGINS = [
     "http://127.0.0.1:5173",
     "http://localhost:5173",
 ]
-REQUEST_TIMEOUT_SECONDS = 180.0
+REQUEST_TIMEOUT_SECONDS = 240.0
 NOT_FOUND_ANSWER = "Bu bilgi belgede bulunamadı."
 SCANNED_PDF_ERROR = "Bu PDF taranmış görünüyor. v0.1 metin katmanı olmayan belgelerde OCR yapmaz."
 INVALID_PDF_ERROR = "Yalnızca geçerli PDF dosyaları yüklenebilir."

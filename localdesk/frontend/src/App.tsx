@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { DragEvent, FormEvent, useEffect, useMemo, useState } from "react";
 
 type Message = {
   id: string;
@@ -41,6 +41,8 @@ export default function App() {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [dragging, setDragging] = useState(false);
 
   const statusLabel = useMemo(() => {
     if (status.backend_error) return status.backend_error;
@@ -73,17 +75,35 @@ export default function App() {
     };
   }, []);
 
+  async function applyUpload(uploaded: DocumentInfo | null) {
+    if (!uploaded) return;
+    if (documentInfo) {
+      await window.localdesk.clearDocument(documentInfo.document_id);
+    }
+    setDocumentInfo(uploaded);
+  }
+
   async function onUpload() {
     setError(null);
     setBusy(true);
     try {
-      const uploaded = await window.localdesk.pickAndUploadPdf();
-      if (uploaded) {
-        if (documentInfo) {
-          await window.localdesk.clearDocument(documentInfo.document_id);
-        }
-        setDocumentInfo(uploaded);
-      }
+      await applyUpload(await window.localdesk.pickAndUploadPdf());
+    } catch (err) {
+      setError(cleanError(err, "PDF yüklenemedi."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onDrop(event: DragEvent<HTMLElement>) {
+    event.preventDefault();
+    setDragging(false);
+    const file = event.dataTransfer.files[0];
+    if (!file) return;
+    setError(null);
+    setBusy(true);
+    try {
+      await applyUpload(await window.localdesk.uploadDroppedPdf(file));
     } catch (err) {
       setError(cleanError(err, "PDF yüklenemedi."));
     } finally {
@@ -120,26 +140,33 @@ export default function App() {
   }
 
   return (
-    <div className="shell">
+    <div className={`shell ${sidebarOpen ? "" : "sidebar-collapsed"}`}>
       <aside className="sidebar">
-        <div>
-          <p className="eyebrow">Yerel ofis asistanı</p>
-          <h1>LocalDesk AI</h1>
-          <p className="lede">Belgeler bu bilgisayarda kalır. Bulut modele bağlanılmaz.</p>
+        <div className="sidebar-top">
+          <div>
+            <p className="eyebrow">Yerel ofis asistanı</p>
+            <h1>LocalDesk AI</h1>
+          </div>
+          <button
+            type="button"
+            className="icon-button"
+            onClick={() => setSidebarOpen(false)}
+            aria-label="Kenar çubuğunu kapat"
+          >
+            ‹
+          </button>
         </div>
+        <p className="lede">Belgeler bu bilgisayarda kalır. Bulut modele bağlanılmaz.</p>
 
         <section className="panel">
           <h2>Belge</h2>
-          <button type="button" onClick={onUpload} disabled={busy}>
-            PDF yükle
-          </button>
           {documentInfo ? (
             <p className="meta">
               {documentInfo.filename}
               <span>{documentInfo.page_count} sayfa · hazır</span>
             </p>
           ) : (
-            <p className="meta">Yüklü belge yok. Sohbet genel yerel model ile yapılır.</p>
+            <p className="meta">PDF'yi sohbete sürükleyin veya ataş ile seçin.</p>
           )}
         </section>
 
@@ -149,19 +176,45 @@ export default function App() {
         </section>
       </aside>
 
-      <main className="chat">
+      <main
+        className={`chat ${dragging ? "dragging" : ""}`}
+        onDragEnter={(event) => {
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onDragOver={(event) => {
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={(event) => {
+          if (event.currentTarget.contains(event.relatedTarget as Node)) return;
+          setDragging(false);
+        }}
+        onDrop={onDrop}
+      >
         <header className="chat-header">
+          {!sidebarOpen ? (
+            <button
+              type="button"
+              className="icon-button"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Kenar çubuğunu aç"
+            >
+              ›
+            </button>
+          ) : null}
           <div>
             <h2>{documentInfo ? "Belge soruları" : "Sohbet"}</h2>
             <p>
               {documentInfo
-                ? "Yanıtlar yalnızca yüklenen PDF parçalarına dayanır."
-                : "Türkçe yerel sohbet. Belge yükleyerek kaynaklı yanıt alın."}
+                ? `${documentInfo.filename} yüklü. PDF'yi değiştirmek için ataşa tıklayın veya yeni dosyayı sürükleyin.`
+                : "Türkçe yerel sohbet. PDF'yi ataş ile seçin veya sohbete bırakın."}
             </p>
           </div>
         </header>
 
         <div className="messages">
+          {dragging ? <div className="drop-hint">PDF dosyasını buraya bırakın</div> : null}
           {messages.length === 0 ? (
             <div className="empty">Bir soru yazın. PDF yüklüyse yanıtın altında sayfa referansı görünür.</div>
           ) : (
@@ -180,10 +233,20 @@ export default function App() {
         {error ? <div className="error">{error}</div> : null}
 
         <form className="composer" onSubmit={onSubmit}>
+          <button
+            type="button"
+            className="attach-button"
+            onClick={onUpload}
+            disabled={busy}
+            aria-label="PDF ekle"
+            title="PDF ekle"
+          >
+            <PaperclipIcon />
+          </button>
           <textarea
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            placeholder="Sorunuzu yazın"
+            placeholder="Sorunuzu yazın veya PDF bırakın"
             rows={2}
             disabled={busy}
           />
@@ -193,5 +256,19 @@ export default function App() {
         </form>
       </main>
     </div>
+  );
+}
+
+function PaperclipIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <path
+        d="M8.5 12.5 15 6a3 3 0 1 1 4.2 4.3l-8.1 8.1a4.5 4.5 0 0 1-6.4-6.4l8-8"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
   );
 }

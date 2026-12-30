@@ -100,6 +100,26 @@ async function backendFetch(pathname: string, init?: RequestInit): Promise<Respo
   return fetch(`http://127.0.0.1:${backend.port}${pathname}`, init);
 }
 
+async function uploadPdfFromPath(filePath: string, displayName?: string) {
+  const bytes = await readFile(filePath);
+  const header = bytes.subarray(0, 1024).toString("latin1");
+  const looksLikePdf = filePath.toLowerCase().endsWith(".pdf") || header.includes("%PDF-");
+  if (!looksLikePdf || !header.includes("%PDF-")) {
+    throw new Error("Yalnızca PDF dosyaları yüklenebilir.");
+  }
+  if (bytes.byteLength > 15 * 1024 * 1024) {
+    throw new Error("PDF boyutu 15 MB sınırını aşıyor.");
+  }
+  const form = new FormData();
+  const safeName = (displayName || path.basename(filePath)).toLowerCase().endsWith(".pdf")
+    ? displayName || path.basename(filePath)
+    : `${displayName || path.basename(filePath)}.pdf`;
+  form.append("file", new Blob([bytes], { type: "application/pdf" }), safeName);
+  const response = await backendFetch("/documents", { method: "POST", body: form });
+  if (!response.ok) throw new Error(await readError(response));
+  return response.json();
+}
+
 async function readError(response: Response): Promise<string> {
   try {
     const payload = (await response.json()) as { detail?: string };
@@ -142,19 +162,16 @@ function registerIpc(): void {
       filters: [{ name: "PDF", extensions: ["pdf"] }],
     });
     if (picked.canceled || picked.filePaths.length === 0) return null;
-    const filePath = picked.filePaths[0];
-    if (!filePath.toLowerCase().endsWith(".pdf")) {
-      throw new Error("Yalnızca PDF dosyaları yüklenebilir.");
+    return uploadPdfFromPath(picked.filePaths[0]);
+  });
+
+  ipcMain.handle("localdesk:upload-pdf-path", async (event, filePath: unknown, fileName: unknown) => {
+    assertTrustedSender(event);
+    if (typeof filePath !== "string" || !filePath) {
+      throw new Error("PDF dosyası okunamadı.");
     }
-    const bytes = await readFile(filePath);
-    if (bytes.byteLength > 15 * 1024 * 1024) {
-      throw new Error("PDF boyutu 15 MB sınırını aşıyor.");
-    }
-    const form = new FormData();
-    form.append("file", new Blob([bytes], { type: "application/pdf" }), path.basename(filePath));
-    const response = await backendFetch("/documents", { method: "POST", body: form });
-    if (!response.ok) throw new Error(await readError(response));
-    return response.json();
+    const displayName = typeof fileName === "string" && fileName.trim() ? fileName : path.basename(filePath);
+    return uploadPdfFromPath(filePath, displayName);
   });
 
   ipcMain.handle("localdesk:ask", async (event, documentId: unknown, question: unknown) => {

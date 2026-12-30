@@ -56,6 +56,28 @@ def test_upload_and_ask_returns_page_references(sample_pdf: Path, monkeypatch):
     assert payload["sources"][0]["page"] == 2
 
 
+def test_smalltalk_with_loaded_document_uses_general_chat(sample_pdf: Path, monkeypatch):
+    async def fake_chat(messages, **_kwargs):
+        return "İyiyim, nasıl yardımcı olabilirim?"
+
+    monkeypatch.setattr("app.main.chat_with_ollama", fake_chat)
+
+    with sample_pdf.open("rb") as handle:
+        upload = client.post(
+            "/documents",
+            files={"file": ("ornek-belge.pdf", handle, "application/pdf")},
+        )
+    document_id = upload.json()["document_id"]
+    answer = client.post(
+        f"/documents/{document_id}/ask",
+        json={"question": "nasılsın"},
+    )
+    assert answer.status_code == 200
+    payload = answer.json()
+    assert payload["answer"] == "İyiyim, nasıl yardımcı olabilirim?"
+    assert payload["pages"] == []
+
+
 def test_ask_returns_not_found_without_calling_model(sample_pdf: Path, monkeypatch):
     called = {"value": False}
 

@@ -19,6 +19,7 @@ from app.config import (
     NOT_FOUND_ANSWER,
     UPLOAD_DIR,
 )
+from app.intent import is_smalltalk
 from app.ollama_client import OllamaError, chat_with_ollama, get_ollama_status
 from app.pdf_extract import PdfExtractionError, extract_pdf_pages
 from app.retrieval import chunks_from_pages, retrieve
@@ -92,7 +93,8 @@ async def chat(payload: ChatRequest) -> dict[str, str]:
 @app.post("/documents")
 async def upload_document(file: UploadFile = File(...)) -> dict[str, object]:
     filename = file.filename or "belge.pdf"
-    if not filename.lower().endswith(".pdf"):
+    content_type = (file.content_type or "").lower()
+    if not filename.lower().endswith(".pdf") and content_type not in {"application/pdf", "application/x-pdf"}:
         raise HTTPException(status_code=400, detail=INVALID_PDF_ERROR)
 
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
@@ -136,7 +138,12 @@ async def ask_document(document_id: str, payload: AskRequest) -> dict[str, objec
     if record is None:
         raise HTTPException(status_code=404, detail="Belge bulunamadı. PDF dosyasını yeniden yükleyin.")
 
-    hits = retrieve(payload.question, record.chunks, limit=3)
+    if is_smalltalk(payload.question):
+        return await _general_chat(payload.question)
+
+    hits = retrieve(payload.question, record.chunks, limit=4)
+    if not hits and _asks_for_document_overview(payload.question):
+        hits = record.chunks[:4]
     pages = sorted({chunk.page for chunk in hits})
     if not hits:
         return {
@@ -177,6 +184,17 @@ async def ask_document(document_id: str, payload: AskRequest) -> dict[str, objec
 async def delete_document(document_id: str) -> dict[str, str]:
     store.delete(document_id)
     return {"status": "deleted"}
+
+
+async def _general_chat(message: str) -> dict[str, object]:
+    chat_response = await chat(ChatRequest(message=message))
+    return {"answer": chat_response["answer"], "pages": [], "sources": []}
+
+
+def _asks_for_document_overview(question: str) -> bool:
+    lowered = question.lower()
+    markers = ("özet", "ozet", "hakkında", "hakkinda", "ne anlat", "içerik", "icerik")
+    return any(marker in lowered for marker in markers)
 
 
 def _safe_display_name(filename: str) -> str:

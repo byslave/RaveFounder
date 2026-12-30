@@ -30,6 +30,7 @@ interface LocalDeskApi {
   getStatus: () => Promise<AppStatus>;
   sendChat: (message: string) => Promise<ChatResult>;
   pickAndUploadPdf: () => Promise<DocumentInfo | null>;
+  uploadDroppedPdf: (file: File) => Promise<DocumentInfo>;
   askDocument: (documentId: string, question: string) => Promise<ChatResult>;
   clearDocument: (documentId: string) => Promise<void>;
 }
