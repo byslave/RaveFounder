@@ -30,6 +30,9 @@ type AppStatus = {
   model: string;
   backend_error?: string;
   document_count?: number;
+  embed_model?: string | null;
+  embed_available?: boolean;
+  ocr_available?: boolean;
 };
 
 interface LocalDeskApi {

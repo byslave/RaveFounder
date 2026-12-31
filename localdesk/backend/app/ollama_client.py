@@ -108,21 +108,24 @@ async def embed_texts(texts: list[str]) -> list[list[float]] | None:
     status = await get_ollama_status()
     if not status.get("embed_available"):
         return None
-    vectors: list[list[float]] = []
     try:
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            for text in texts:
-                response = await client.post(
-                    f"{OLLAMA_BASE_URL}/api/embeddings",
-                    json={"model": EMBED_MODEL, "prompt": text},
-                )
-                response.raise_for_status()
-                embedding = response.json().get("embedding")
-                if not isinstance(embedding, list):
-                    return None
-                vectors.append([float(value) for value in embedding])
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            response = await client.post(
+                f"{OLLAMA_BASE_URL}/api/embed",
+                json={"model": EMBED_MODEL, "input": texts, "keep_alive": "5m"},
+            )
+            response.raise_for_status()
+            payload = response.json()
     except httpx.HTTPError:
         return None
+    embeddings = payload.get("embeddings")
+    if not isinstance(embeddings, list) or len(embeddings) != len(texts):
+        return None
+    vectors: list[list[float]] = []
+    for embedding in embeddings:
+        if not isinstance(embedding, list):
+            return None
+        vectors.append([float(value) for value in embedding])
     return vectors
 
 

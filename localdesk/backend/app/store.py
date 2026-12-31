@@ -13,6 +13,8 @@ class DocumentRecord:
     pages: list[int]
     chunks: list[Chunk] = field(default_factory=list)
     empty_pages: list[int] = field(default_factory=list)
+    ocr_pages: list[int] = field(default_factory=list)
+    ocr_confidence: dict[int, float] = field(default_factory=dict)
     truncated: bool = False
 
 
@@ -27,6 +29,7 @@ class DocumentStore:
         pages: list[int],
         empty_pages: list[int] | None = None,
         truncated: bool = False,
+        ocr_pages: list[int] | None = None,
     ) -> DocumentRecord:
         record = DocumentRecord(
             document_id=uuid.uuid4().hex,
@@ -34,6 +37,7 @@ class DocumentStore:
             pages=pages,
             chunks=chunks,
             empty_pages=empty_pages or [],
+            ocr_pages=ocr_pages or [],
             truncated=truncated,
         )
         self._documents[record.document_id] = record

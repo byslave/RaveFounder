@@ -134,10 +134,20 @@ function registerIpc(): void {
   ipcMain.handle("localdesk:status", async (event) => {
     assertTrustedSender(event);
     const ollama = await getOllamaStatus();
+    let backendStatus: Record<string, unknown> = {};
+    if (backend) {
+      try {
+        const response = await backendFetch("/status");
+        if (response.ok) backendStatus = (await response.json()) as Record<string, unknown>;
+      } catch {
+        backendStatus = {};
+      }
+    }
     return {
       backend: backend ? "ok" : "error",
       backend_error: backendError ?? undefined,
       ...ollama,
+      ...backendStatus,
     };
   });
 

@@ -37,6 +37,12 @@ SYNONYMS = {
     "adres": ["address"],
     "telefon": ["phone", "mobile"],
     "eğitimler": ["education"],
+    "kdv": ["katma", "değer", "vergisi", "vat"],
+    "oran": ["rate", "percentage"],
+    "tutar": ["amount", "total", "bedel"],
+    "bedel": ["tutar", "amount", "ücret", "ucret"],
+    "tarih": ["date"],
+    "fatura": ["invoice"],
 }
 
 

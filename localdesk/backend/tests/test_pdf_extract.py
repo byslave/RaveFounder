@@ -13,7 +13,7 @@ def test_extract_pdf_pages_preserves_page_numbers(sample_pdf: Path):
 
 
 def test_extract_pdf_pages_rejects_scanned_pdf(scanned_pdf: Path):
-    with pytest.raises(PdfExtractionError, match="taranmış"):
+    with pytest.raises(PdfExtractionError, match="okunabilir metin"):
         extract_pdf_pages(scanned_pdf)
 
 

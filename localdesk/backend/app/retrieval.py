@@ -17,6 +17,7 @@ class Chunk:
     document_id: str = ""
     filename: str = ""
     chunk_id: str = ""
+    embedding: tuple[float, ...] | None = None
 
 
 def chunks_from_pages(
@@ -81,17 +82,38 @@ def _split_page(text: str) -> list[str]:
         paragraphs = [cleaned]
     pieces: list[str] = []
     for paragraph in paragraphs:
-        compact = " ".join(paragraph.split())
-        if len(compact) <= CHUNK_SIZE:
-            pieces.append(compact)
-            continue
-        start = 0
-        while start < len(compact):
-            end = min(len(compact), start + CHUNK_SIZE)
-            pieces.append(compact[start:end])
-            if end == len(compact):
-                break
-            start = max(end - CHUNK_OVERLAP, start + 1)
+        pieces.extend(_split_paragraph(paragraph))
+    return pieces
+
+
+def _split_paragraph(paragraph: str) -> list[str]:
+    compact = " ".join(paragraph.split())
+    if len(compact) <= CHUNK_SIZE:
+        return [compact]
+    sentences = [part.strip() for part in re.split(r"(?<=[.!?])\s+", compact) if part.strip()]
+    if not sentences:
+        sentences = [compact]
+    pieces: list[str] = []
+    current = ""
+    for sentence in sentences:
+        candidate = f"{current} {sentence}".strip()
+        if current and len(candidate) > CHUNK_SIZE:
+            pieces.append(current)
+            overlap = current[-CHUNK_OVERLAP:] if CHUNK_OVERLAP < len(current) else current
+            current = f"{overlap} {sentence}".strip()
+        else:
+            current = candidate
+        if len(current) > CHUNK_SIZE:
+            start = 0
+            while start < len(current):
+                end = min(len(current), start + CHUNK_SIZE)
+                pieces.append(current[start:end])
+                if end == len(current):
+                    current = ""
+                    break
+                start = max(end - CHUNK_OVERLAP, start + 1)
+    if current:
+        pieces.append(current)
     return pieces
 
 

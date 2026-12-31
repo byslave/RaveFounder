@@ -11,6 +11,6 @@
     ${If} $2 == ""
       StrCpy $2 "model listesi alınamadı"
     ${EndIf}
-    MessageBox MB_OK|MB_ICONINFORMATION "Ollama bulundu.$\r$\n$\r$\nKurulum qwen3:4b modelini kendisi indirmez.$\r$\nModel yoksa şu komutu çalıştırın:$\r$\nollama pull qwen3:4b$\r$\n$\r$\nBulut model kullanılmaz."
+    MessageBox MB_OK|MB_ICONINFORMATION "Ollama bulundu.$\r$\n$\r$\nKurulum modelleri kendisi indirmez.$\r$\nGerekirse şu komutları çalıştırın:$\r$\nollama pull qwen3:4b$\r$\nollama pull bge-m3$\r$\n$\r$\nTaranmış PDF için Tesseract OCR ve tur+eng dil paketleri gerekir.$\r$\nBulut model kullanılmaz."
   ${EndIf}
 !macroend

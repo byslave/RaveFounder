@@ -33,6 +33,12 @@ python -m venv .venv
 .venv\Scripts\pytest
 ```
 
+Taranmış PDF için Tesseract gerekir. Windows'ta Tesseract kurulumuna `tur` ve `eng` dil paketlerini ekleyin. `tesseract` PATH üzerinde olmalıdır. Anlamsal arama için:
+
+```bash
+ollama pull bge-m3
+```
+
 Ayrı bir terminalde Ollama:
 
 ```bash
@@ -78,9 +84,10 @@ Bu prototip temiz bir Windows ortamında kurulup açılmadan taşınabilir veya 
 ## Belge zekâsı
 
 - PDF metni sayfa sayfa çıkarılır. Boş sayfalar `empty_pages` olarak bildirilir, sessizce yok sayılmaz.
-- Taranmış PDF için OCR yoktur; uygulama bunu açıkça söyler.
-- Parçalar belge kimliği, dosya adı ve sayfa numarası taşır.
-- Arama yerel BM25 + Türkçe/İngilizce eş anlamlılarla yapılır. `LOCALDESK_EMBED_MODEL` verilirse ve o model Ollama'da varsa gömme kullanılabilir; yoksa yalnızca yerel anahtar kelime araması çalışır.
+- Metin katmanı zayıf veya yoksa sayfa yerelde Tesseract OCR ile okunur. Dil: `tur+eng`. OCR yoksa uygulama bunu açıkça söyler. Bulut OCR kullanılmaz.
+- Parçalar belge kimliği, dosya adı ve sayfa numarası taşır. Cümleler gereksiz yere bölünmez.
+- Arama hibrittir: BM25 + eş anlamlılar + `bge-m3` anlamsal benzerlik. `LOCALDESK_EMBED_MODEL` varsayılanı `bge-m3`'tür. Model yoksa yalnızca yerel anahtar kelime araması çalışır; dış embedding API kullanılmaz.
+- `bge-m3` kurulumu: `ollama pull bge-m3`. Model yaklaşık 1.2 GB'dır ve `qwen3:4b` ile birlikte 8 GB VRAM'e sığacak şekilde ayrı yüklenir.
 - Birden fazla PDF aynı anda tutulur. Çelişen oranlar ayrı kaynaklarla bildirilir.
 - Kaynak satırı modelden değil, retrieval metadata'sından eklenir.
 - Model adı `LOCALDESK_MODEL` ile değiştirilebilir. Varsayılan `qwen3:4b`. Bulut modele geçilmez.

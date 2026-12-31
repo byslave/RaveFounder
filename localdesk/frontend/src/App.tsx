@@ -14,6 +14,7 @@ type DocumentInfo = {
   status: string;
   empty_pages?: number[];
   truncated?: boolean;
+  ocr_pages?: number[];
 };
 
 type AppStatus = {
@@ -22,6 +23,8 @@ type AppStatus = {
   model_available: boolean;
   model: string;
   backend_error?: string;
+  embed_available?: boolean;
+  ocr_available?: boolean;
 };
 
 const EMPTY_STATUS: AppStatus = {
@@ -52,7 +55,11 @@ export default function App() {
     if (status.backend !== "ok") return "Yerel backend hazır değil.";
     if (!status.ollama_available) return "Ollama çalışmıyor. Ollama'yı başlatın.";
     if (!status.model_available) return `${status.model} yüklü değil. Komut: ollama pull ${status.model}`;
-    return `Yerel model hazır: ${status.model}`;
+    const extras = [
+      status.ocr_available ? "OCR hazır" : "OCR yok",
+      status.embed_available ? "anlamsal arama hazır" : "anlamsal arama kapalı",
+    ];
+    return `Yerel model hazır: ${status.model} · ${extras.join(" · ")}`;
   }, [status]);
 
   useEffect(() => {
@@ -185,7 +192,7 @@ export default function App() {
 
         <section className="panel">
           <h2>Belgeler</h2>
-          {processing ? <p className="meta">PDF işleniyor…</p> : null}
+          {processing ? <p className="meta">PDF işleniyor. Gerekirse yerel OCR uygulanıyor…</p> : null}
           {documents.length === 0 ? (
             <p className="meta">PDF'yi sohbete sürükleyin veya ataş ile seçin.</p>
           ) : (
@@ -198,6 +205,7 @@ export default function App() {
                       {document.page_count} sayfa · hazır
                       {document.empty_pages?.length ? ` · boş sayfa: ${document.empty_pages.join(", ")}` : ""}
                       {document.truncated ? " · metin kısaltıldı" : ""}
+                      {document.ocr_pages?.length ? ` · OCR sayfa: ${document.ocr_pages.join(", ")}` : ""}
                     </span>
                   </div>
                   <button type="button" className="text-button" onClick={() => onRemove(document.document_id)}>
