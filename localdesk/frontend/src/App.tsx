@@ -5,6 +5,15 @@ type Message = {
   role: "user" | "assistant";
   content: string;
   sources?: Array<{ filename?: string; page: number }>;
+  trust?: string;
+};
+
+const TRUST_LABELS: Record<string, string> = {
+  belgeden_bulundu: "Belgeden bulundu",
+  hesaplandi: "Hesaplandı",
+  karsilastirildi: "Belgeler arasında karşılaştırıldı",
+  dogrulanamadi: "Doğrulanamadı",
+  eksik_bilgi: "Eksik bilgi",
 };
 
 type DocumentInfo = {
@@ -15,6 +24,18 @@ type DocumentInfo = {
   empty_pages?: number[];
   truncated?: boolean;
   ocr_pages?: number[];
+  error_message?: string | null;
+  missing_original?: boolean;
+  uploaded_at?: string;
+  file_format?: string;
+  duplicate?: boolean;
+};
+
+type ConversationInfo = {
+  conversation_id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
 };
 
 type AppStatus = {
@@ -26,6 +47,7 @@ type AppStatus = {
   embed_available?: boolean;
   ocr_available?: boolean;
   ocr_missing_languages?: string[];
+  active_conversation_id?: string;
 };
 
 const EMPTY_STATUS: AppStatus = {
@@ -35,14 +57,30 @@ const EMPTY_STATUS: AppStatus = {
   model: "qwen3:4b",
 };
 
+const STATUS_LABELS: Record<string, string> = {
+  uploaded: "Yüklendi",
+  processing: "İşleniyor",
+  ready: "Hazır",
+  failed: "Başarısız",
+};
+
 function cleanError(err: unknown, fallback: string): string {
   const message = err instanceof Error ? err.message : fallback;
   return message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
 }
 
+function formatTime(value?: string): string {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString("tr-TR");
+}
+
 export default function App() {
   const [status, setStatus] = useState<AppStatus>(EMPTY_STATUS);
   const [documents, setDocuments] = useState<DocumentInfo[]>([]);
+  const [conversations, setConversations] = useState<ConversationInfo[]>([]);
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -50,6 +88,12 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [dragging, setDragging] = useState(false);
+  const [authenticated, setAuthenticated] = useState(false);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [serverUrl, setServerUrl] = useState("http://127.0.0.1:8765");
+
+  const readyDocuments = documents.filter((document) => document.status === "ready" && !document.missing_original);
 
   const statusLabel = useMemo(() => {
     if (status.backend_error) return status.backend_error;
@@ -72,7 +116,10 @@ export default function App() {
     async function refresh() {
       try {
         const next = await window.localdesk.getStatus();
-        if (!cancelled) setStatus(next);
+        if (!cancelled) {
+          setStatus(next);
+          setAuthenticated(Boolean(next.authenticated));
+        }
       } catch (err) {
         if (!cancelled) {
           setStatus({
@@ -90,14 +137,50 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    if (authenticated) void refreshLibrary();
+  }, [authenticated]);
+
+  useEffect(() => {
+    if (!documents.some((document) => document.status === "processing" || document.status === "uploaded")) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      void refreshDocuments();
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [documents]);
+
   async function refreshDocuments() {
     const listed = await window.localdesk.listDocuments();
     setDocuments(listed.documents);
   }
 
+  async function refreshConversations() {
+    const listed = await window.localdesk.listConversations();
+    setConversations(listed.conversations);
+    setActiveConversationId(listed.active_conversation_id);
+    return listed.active_conversation_id;
+  }
+
+  async function refreshLibrary() {
+    try {
+      await refreshDocuments();
+      const conversationId = await refreshConversations();
+      if (conversationId) {
+        await openConversation(conversationId, false);
+      }
+    } catch (err) {
+      setError(cleanError(err, "Kütüphane yüklenemedi."));
+    }
+  }
+
   async function applyUpload(uploaded: DocumentInfo | null) {
     if (!uploaded) return;
     await refreshDocuments();
+    if (uploaded.duplicate) {
+      setError("Bu dosya daha önce yüklendi.");
+    }
   }
 
   async function onUpload() {
@@ -106,7 +189,8 @@ export default function App() {
     try {
       await applyUpload(await window.localdesk.pickAndUploadPdf());
     } catch (err) {
-      setError(cleanError(err, "PDF yüklenemedi."));
+      setError(cleanError(err, "Dosya yüklenemedi."));
+      await refreshDocuments();
     } finally {
       setProcessing(false);
     }
@@ -122,13 +206,15 @@ export default function App() {
     try {
       await applyUpload(await window.localdesk.uploadDroppedPdf(file));
     } catch (err) {
-      setError(cleanError(err, "PDF yüklenemedi."));
+      setError(cleanError(err, "Dosya yüklenemedi."));
+      await refreshDocuments();
     } finally {
       setProcessing(false);
     }
   }
 
   async function onRemove(documentId: string) {
+    if (!window.confirm("Bu belge kalıcı olarak silinsin mi?")) return;
     setError(null);
     try {
       await window.localdesk.clearDocument(documentId);
@@ -138,13 +224,57 @@ export default function App() {
     }
   }
 
+  async function onRetry(documentId: string) {
+    setError(null);
+    setProcessing(true);
+    try {
+      await window.localdesk.retryDocument(documentId);
+      await refreshDocuments();
+    } catch (err) {
+      setError(cleanError(err, "Belge yeniden işlenemedi."));
+      await refreshDocuments();
+    } finally {
+      setProcessing(false);
+    }
+  }
+
   async function onNewConversation() {
     setError(null);
     setMessages([]);
     try {
       await window.localdesk.resetChat();
+      await refreshConversations();
     } catch (err) {
       setError(cleanError(err, "Sohbet sıfırlanamadı."));
+    }
+  }
+
+  async function openConversation(conversationId: string, refreshList = true) {
+    const conversation = await window.localdesk.openConversation(conversationId);
+    setActiveConversationId(conversation.conversation_id);
+    setMessages(
+      conversation.messages.map((message) => ({
+        id: message.message_id,
+        role: message.role,
+        content: message.content,
+        sources: message.sources,
+      })),
+    );
+    if (refreshList) await refreshConversations();
+  }
+
+  async function onDeleteConversation(conversationId: string) {
+    if (!window.confirm("Bu sohbet silinsin mi?")) return;
+    setError(null);
+    try {
+      await window.localdesk.deleteConversation(conversationId);
+      if (activeConversationId === conversationId) {
+        setMessages([]);
+      }
+      const nextId = await refreshConversations();
+      if (nextId) await openConversation(nextId, false);
+    } catch (err) {
+      setError(cleanError(err, "Sohbet silinemedi."));
     }
   }
 
@@ -157,7 +287,7 @@ export default function App() {
     setBusy(true);
     setMessages((current) => [...current, { id: crypto.randomUUID(), role: "user", content: text }]);
     try {
-      const result = documents.length
+      const result = readyDocuments.length
         ? await window.localdesk.askDocuments(text)
         : await window.localdesk.sendChat(text);
       setMessages((current) => [
@@ -167,13 +297,62 @@ export default function App() {
           role: "assistant",
           content: result.answer,
           sources: result.sources,
+          trust: result.trust,
         },
       ]);
+      await refreshConversations();
     } catch (err) {
       setError(cleanError(err, "Yanıt alınamadı."));
     } finally {
       setBusy(false);
     }
+  }
+
+  async function onLogin(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    try {
+      await window.localdesk.testConnection(serverUrl);
+      await window.localdesk.login(username, password, serverUrl);
+      setPassword("");
+      setAuthenticated(true);
+    } catch (err) {
+      setError(cleanError(err, "Giriş yapılamadı."));
+    }
+  }
+
+  async function onLogout() {
+    await window.localdesk.logout();
+    setAuthenticated(false);
+    setMessages([]);
+    setDocuments([]);
+    setConversations([]);
+  }
+
+  if (!authenticated) {
+    return (
+      <div className="login-shell">
+        <form className="login-card" onSubmit={onLogin}>
+          <p className="eyebrow">Yerel ofis asistanı</p>
+          <h1>LocalDesk AI</h1>
+          <p className="lede">İstemci yalnızca ofis sunucusuna bağlanır. Model ve belgeler sunucuda kalır.</p>
+          <label>
+            Sunucu adresi
+            <input value={serverUrl} onChange={(event) => setServerUrl(event.target.value)} />
+          </label>
+          <label>
+            Kullanıcı adı
+            <input value={username} onChange={(event) => setUsername(event.target.value)} />
+          </label>
+          <label>
+            Parola
+            <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} />
+          </label>
+          {error ? <div className="error">{error}</div> : null}
+          <button type="submit">Giriş yap</button>
+        </form>
+      </div>
+    );
   }
 
   return (
@@ -196,10 +375,10 @@ export default function App() {
         <p className="lede">Belgeler bu bilgisayarda kalır. Bulut modele bağlanılmaz.</p>
 
         <section className="panel">
-          <h2>Belgeler</h2>
-          {processing ? <p className="meta">PDF işleniyor. Gerekirse yerel OCR uygulanıyor…</p> : null}
+          <h2>Belge kütüphanesi</h2>
+          {processing ? <p className="meta">Dosya işleniyor. Durum sunucudan izleniyor…</p> : null}
           {documents.length === 0 ? (
-            <p className="meta">PDF'yi sohbete sürükleyin veya ataş ile seçin.</p>
+            <p className="meta">PDF, Word veya Excel dosyasını sohbete sürükleyin ya da ataş ile seçin.</p>
           ) : (
             <ul className="doc-list">
               {documents.map((document) => (
@@ -207,14 +386,53 @@ export default function App() {
                   <div>
                     <strong>{document.filename}</strong>
                     <span>
-                      {document.page_count} sayfa · hazır
+                      {STATUS_LABELS[document.status] || document.status}
+                      {document.page_count ? ` · ${document.page_count} sayfa` : ""}
                       {document.empty_pages?.length ? ` · boş sayfa: ${document.empty_pages.join(", ")}` : ""}
                       {document.truncated ? " · metin kısaltıldı" : ""}
                       {document.ocr_pages?.length ? ` · OCR sayfa: ${document.ocr_pages.join(", ")}` : ""}
+                      {document.missing_original ? " · orijinal dosya yok" : ""}
+                      {document.error_message ? ` · ${document.error_message}` : ""}
                     </span>
                   </div>
-                  <button type="button" className="text-button" onClick={() => onRemove(document.document_id)}>
-                    Kaldır
+                  <div className="row-actions">
+                    {document.status === "failed" ? (
+                      <button type="button" className="text-button" onClick={() => onRetry(document.document_id)}>
+                        Yeniden dene
+                      </button>
+                    ) : null}
+                    <button type="button" className="text-button" onClick={() => onRemove(document.document_id)}>
+                      Kaldır
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="panel">
+          <h2>Sohbetler</h2>
+          {conversations.length === 0 ? (
+            <p className="meta">Kayıtlı sohbet yok.</p>
+          ) : (
+            <ul className="doc-list">
+              {conversations.map((conversation) => (
+                <li key={conversation.conversation_id}>
+                  <button
+                    type="button"
+                    className={`conversation-button ${conversation.conversation_id === activeConversationId ? "active" : ""}`}
+                    onClick={() => openConversation(conversation.conversation_id)}
+                  >
+                    <strong>{conversation.title}</strong>
+                    <span>{formatTime(conversation.updated_at)}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={() => onDeleteConversation(conversation.conversation_id)}
+                  >
+                    Sil
                   </button>
                 </li>
               ))}
@@ -229,6 +447,9 @@ export default function App() {
 
         <button type="button" className="secondary-button" onClick={onNewConversation} disabled={busy}>
           Yeni sohbet
+        </button>
+        <button type="button" className="secondary-button" onClick={onLogout}>
+          Çıkış yap
         </button>
       </aside>
 
@@ -260,27 +481,30 @@ export default function App() {
             </button>
           ) : null}
           <div>
-            <h2>{documents.length ? "Belge soruları" : "Sohbet"}</h2>
+            <h2>{readyDocuments.length ? "Belge soruları" : "Sohbet"}</h2>
             <p>
-              {documents.length
-                ? `${documents.length} belge yüklü. Yanıtlar yalnızca bu belgelerdeki kanıta dayanır.`
-                : "Türkçe yerel sohbet. PDF'yi ataş ile seçin veya sohbete bırakın."}
+              {readyDocuments.length
+                ? `${readyDocuments.length} belge hazır. Yanıtlar yalnızca bu belgelerdeki kanıta dayanır.`
+                : "Türkçe yerel sohbet. PDF, Word veya Excel dosyasını ataş ile seçin ya da sohbete bırakın."}
             </p>
           </div>
         </header>
 
         <div className="messages">
-          {dragging ? <div className="drop-hint">PDF dosyasını buraya bırakın</div> : null}
+          {dragging ? <div className="drop-hint">Dosyayı buraya bırakın</div> : null}
           {messages.length === 0 ? (
-            <div className="empty">Bir soru yazın. PDF yüklüyse yanıtın altında kaynak dosya ve sayfa görünür.</div>
+            <div className="empty">Bir soru yazın. Belge yüklüyse yanıtın altında kaynak dosya ve sayfa görünür.</div>
           ) : (
             messages.map((message) => (
               <article key={message.id} className={`bubble ${message.role}`}>
                 <p>{message.content}</p>
+                {message.role === "assistant" && message.trust ? (
+                  <p className="trust">{TRUST_LABELS[message.trust] || message.trust}</p>
+                ) : null}
                 {message.role === "assistant" && message.sources && message.sources.length > 0 ? (
                   <footer>
                     {message.sources
-                      .map((source) => `${source.filename || "belge.pdf"}, Sayfa ${source.page}`)
+                      .map((source) => `${source.filename || "belge"}, Sayfa ${source.page}`)
                       .join(" · ")}
                   </footer>
                 ) : null}
@@ -298,15 +522,15 @@ export default function App() {
             className="attach-button"
             onClick={onUpload}
             disabled={busy || processing}
-            aria-label="PDF ekle"
-            title="PDF ekle"
+            aria-label="Dosya ekle"
+            title="Dosya ekle"
           >
             <PaperclipIcon />
           </button>
           <textarea
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            placeholder="Sorunuzu yazın veya PDF bırakın"
+            placeholder="Sorunuzu yazın veya dosya bırakın"
             rows={2}
             disabled={busy}
           />

@@ -1,10 +1,10 @@
-import { app, BrowserWindow, dialog, ipcMain, net, protocol, session } from "electron";
-import { readFile } from "node:fs/promises";
+import { app, BrowserWindow, ipcMain, net, protocol, safeStorage, session } from "electron";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { startBackend, stopBackend, type BackendHandle } from "./backend-process";
 import { asId, asText, assertTrustedSender } from "./ipc";
-import { getOllamaStatus } from "./ollama-check";
+import { type UploadKind } from "./upload";
+import { registerUploadIpc } from "./upload-ipc";
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -19,8 +19,8 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 let mainWindow: BrowserWindow | null = null;
-let backend: BackendHandle | null = null;
-let backendError: string | null = null;
+let sessionToken: string | null = null;
+let serverUrl = "http://127.0.0.1:8765";
 
 const isDev = !app.isPackaged && process.env.LOCALDESK_DEV === "1";
 
@@ -93,28 +93,53 @@ function applyCsp(): void {
   });
 }
 
-async function backendFetch(pathname: string, init?: RequestInit): Promise<Response> {
-  if (!backend) {
-    throw new Error(backendError || "Yerel backend hazır değil.");
-  }
-  return fetch(`http://127.0.0.1:${backend.port}${pathname}`, init);
+function assertSafeServerUrl(raw: string): string {
+  const url = new URL(raw);
+  const loopback = url.hostname === "127.0.0.1" || url.hostname === "localhost";
+  if (url.protocol === "https:") return url.origin;
+  if (url.protocol === "http:" && loopback) return url.origin;
+  throw new Error("Uzak sunucu için HTTPS gerekir.");
 }
 
-async function uploadPdfFromPath(filePath: string, displayName?: string) {
-  const bytes = await readFile(filePath);
-  const header = bytes.subarray(0, 1024).toString("latin1");
-  const looksLikePdf = filePath.toLowerCase().endsWith(".pdf") || header.includes("%PDF-");
-  if (!looksLikePdf || !header.includes("%PDF-")) {
-    throw new Error("Yalnızca PDF dosyaları yüklenebilir.");
+function backendBaseUrl(): string {
+  return serverUrl;
+}
+
+async function backendFetch(pathname: string, init?: RequestInit): Promise<Response> {
+  const headers = new Headers(init?.headers);
+  if (sessionToken) headers.set("Authorization", `Bearer ${sessionToken}`);
+  return fetch(`${backendBaseUrl()}${pathname}`, { ...init, headers });
+}
+
+function sessionFile(): string {
+  return path.join(app.getPath("userData"), "session.bin");
+}
+
+async function persistSession(token: string | null): Promise<void> {
+  sessionToken = token;
+  if (!token) {
+    await writeFile(sessionFile(), "");
+    return;
   }
-  if (bytes.byteLength > 15 * 1024 * 1024) {
-    throw new Error("PDF boyutu 15 MB sınırını aşıyor.");
+  if (!safeStorage.isEncryptionAvailable()) {
+    throw new Error("Oturum güvenli depoya yazılamadı.");
   }
+  await writeFile(sessionFile(), safeStorage.encryptString(token));
+}
+
+async function loadSession(): Promise<void> {
+  try {
+    const stored = await readFile(sessionFile());
+    if (!stored.length || !safeStorage.isEncryptionAvailable()) return;
+    sessionToken = safeStorage.decryptString(stored);
+  } catch {
+    sessionToken = null;
+  }
+}
+
+async function uploadValidatedFile(filename: string, bytes: Buffer, kind: UploadKind) {
   const form = new FormData();
-  const safeName = (displayName || path.basename(filePath)).toLowerCase().endsWith(".pdf")
-    ? displayName || path.basename(filePath)
-    : `${displayName || path.basename(filePath)}.pdf`;
-  form.append("file", new Blob([bytes], { type: "application/pdf" }), safeName);
+  form.append("file", new Blob([new Uint8Array(bytes)], { type: kind.mime }), filename);
   const response = await backendFetch("/documents", { method: "POST", body: form });
   if (!response.ok) throw new Error(await readError(response));
   return response.json();
@@ -133,22 +158,65 @@ async function readError(response: Response): Promise<string> {
 function registerIpc(): void {
   ipcMain.handle("localdesk:status", async (event) => {
     assertTrustedSender(event);
-    const ollama = await getOllamaStatus();
-    let backendStatus: Record<string, unknown> = {};
-    if (backend) {
+    try {
+      const health = await fetch(`${backendBaseUrl()}/health`);
+      if (!health.ok) {
+        return { backend: "error", backend_error: "Sunucuya bağlanılamadı.", ollama_available: false, model_available: false, model: "qwen3:4b" };
+      }
+      if (!sessionToken) {
+        return { backend: "ok", ollama_available: false, model_available: false, model: "qwen3:4b", authenticated: false };
+      }
+      const response = await backendFetch("/status");
+      if (response.status === 401) {
+        await persistSession(null);
+        return { backend: "ok", ollama_available: false, model_available: false, model: "qwen3:4b", authenticated: false };
+      }
+      if (!response.ok) throw new Error(await readError(response));
+      return { backend: "ok", authenticated: true, ...(await response.json()) };
+    } catch (error) {
+      return {
+        backend: "error",
+        backend_error: error instanceof Error ? error.message : "Sunucuya bağlanılamadı.",
+        ollama_available: false,
+        model_available: false,
+        model: "qwen3:4b",
+      };
+    }
+  });
+
+  ipcMain.handle("localdesk:login", async (event, username: unknown, password: unknown, url: unknown) => {
+    assertTrustedSender(event);
+    if (typeof url === "string" && url.trim()) serverUrl = assertSafeServerUrl(url.trim());
+    const response = await fetch(`${backendBaseUrl()}/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: asText(username, "Kullanıcı adı", 80), password: asText(password, "Parola", 200) }),
+    });
+    if (!response.ok) throw new Error(await readError(response));
+    const payload = (await response.json()) as { token: string; user: unknown };
+    await persistSession(payload.token);
+    return payload.user;
+  });
+
+  ipcMain.handle("localdesk:logout", async (event) => {
+    assertTrustedSender(event);
+    if (sessionToken) {
       try {
-        const response = await backendFetch("/status");
-        if (response.ok) backendStatus = (await response.json()) as Record<string, unknown>;
+        await backendFetch("/auth/logout", { method: "POST" });
       } catch {
-        backendStatus = {};
+        // Server-side revoke is attempted; local session is cleared either way.
       }
     }
-    return {
-      backend: backend ? "ok" : "error",
-      backend_error: backendError ?? undefined,
-      ...ollama,
-      ...backendStatus,
-    };
+    await persistSession(null);
+    return { status: "logged_out" };
+  });
+
+  ipcMain.handle("localdesk:test-connection", async (event, url: unknown) => {
+    assertTrustedSender(event);
+    const target = assertSafeServerUrl(asText(url, "Sunucu adresi", 200));
+    const response = await fetch(`${target}/health`);
+    if (!response.ok) throw new Error("Sunucu sağlık kontrolü başarısız.");
+    return { ok: true, server_url: target };
   });
 
   ipcMain.handle("localdesk:chat", async (event, message: unknown) => {
@@ -163,25 +231,9 @@ function registerIpc(): void {
     return response.json();
   });
 
-  ipcMain.handle("localdesk:upload-pdf", async (event) => {
-    assertTrustedSender(event);
-    if (!mainWindow) throw new Error("Pencere hazır değil.");
-    const picked = await dialog.showOpenDialog(mainWindow, {
-      title: "PDF seç",
-      properties: ["openFile"],
-      filters: [{ name: "PDF", extensions: ["pdf"] }],
-    });
-    if (picked.canceled || picked.filePaths.length === 0) return null;
-    return uploadPdfFromPath(picked.filePaths[0]);
-  });
-
-  ipcMain.handle("localdesk:upload-pdf-path", async (event, filePath: unknown, fileName: unknown) => {
-    assertTrustedSender(event);
-    if (typeof filePath !== "string" || !filePath) {
-      throw new Error("PDF dosyası okunamadı.");
-    }
-    const displayName = typeof fileName === "string" && fileName.trim() ? fileName : path.basename(filePath);
-    return uploadPdfFromPath(filePath, displayName);
+  registerUploadIpc({
+    getWindow: () => mainWindow,
+    uploadValidatedFile,
   });
 
   ipcMain.handle("localdesk:list-documents", async (event) => {
@@ -229,27 +281,49 @@ function registerIpc(): void {
     const response = await backendFetch(`/documents/${id}`, { method: "DELETE" });
     if (!response.ok) throw new Error(await readError(response));
   });
+
+  ipcMain.handle("localdesk:retry-document", async (event, documentId: unknown) => {
+    assertTrustedSender(event);
+    const id = asId(documentId);
+    const response = await backendFetch(`/documents/${id}/retry`, { method: "POST" });
+    if (!response.ok) throw new Error(await readError(response));
+    return response.json();
+  });
+
+  ipcMain.handle("localdesk:list-conversations", async (event) => {
+    assertTrustedSender(event);
+    const response = await backendFetch("/conversations");
+    if (!response.ok) throw new Error(await readError(response));
+    return response.json();
+  });
+
+  ipcMain.handle("localdesk:open-conversation", async (event, conversationId: unknown) => {
+    assertTrustedSender(event);
+    const id = asId(conversationId);
+    const response = await backendFetch(`/conversations/${id}`);
+    if (!response.ok) throw new Error(await readError(response));
+    return response.json();
+  });
+
+  ipcMain.handle("localdesk:delete-conversation", async (event, conversationId: unknown) => {
+    assertTrustedSender(event);
+    const id = asId(conversationId);
+    const response = await backendFetch(`/conversations/${id}`, { method: "DELETE" });
+    if (!response.ok) throw new Error(await readError(response));
+  });
 }
 
 app.whenReady().then(async () => {
   applyCsp();
   registerProtocol();
   registerIpc();
-  try {
-    backend = await startBackend();
-  } catch (error) {
-    backendError = error instanceof Error ? error.message : "Yerel backend başlatılamadı.";
+  if (process.env.LOCALDESK_BACKEND_URL) {
+    serverUrl = assertSafeServerUrl(process.env.LOCALDESK_BACKEND_URL);
   }
+  await loadSession();
   createWindow();
 });
 
 app.on("window-all-closed", () => {
-  stopBackend(backend);
-  backend = null;
   if (process.platform !== "darwin") app.quit();
-});
-
-app.on("before-quit", () => {
-  stopBackend(backend);
-  backend = null;
 });

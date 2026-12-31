@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import re
 from typing import Any
 
@@ -17,6 +18,7 @@ from app.config import (
 
 
 THINK_CLOSE_RE = re.compile(r"</think>", re.IGNORECASE)
+OLLAMA_SEMAPHORE = asyncio.Semaphore(2)
 
 
 class OllamaError(RuntimeError):
@@ -85,9 +87,10 @@ async def chat_with_ollama(messages: list[dict[str, str]]) -> str:
     prepared = _with_no_think(messages)
     payload = build_chat_payload(prepared)
     try:
-        async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT_SECONDS) as client:
-            response = await client.post(f"{OLLAMA_BASE_URL}/api/chat", json=payload)
-            response.raise_for_status()
+        async with OLLAMA_SEMAPHORE:
+            async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT_SECONDS) as client:
+                response = await client.post(f"{OLLAMA_BASE_URL}/api/chat", json=payload)
+                response.raise_for_status()
     except httpx.TimeoutException as exc:
         raise OllamaError("Yerel model zaman aşımına uğradı. Daha kısa bir soru deneyin.") from exc
     except httpx.HTTPError as exc:
@@ -109,13 +112,14 @@ async def embed_texts(texts: list[str]) -> list[list[float]] | None:
     if not status.get("embed_available"):
         return None
     try:
-        async with httpx.AsyncClient(timeout=60.0) as client:
-            response = await client.post(
-                f"{OLLAMA_BASE_URL}/api/embed",
-                json={"model": EMBED_MODEL, "input": texts, "keep_alive": "5m"},
-            )
-            response.raise_for_status()
-            payload = response.json()
+        async with OLLAMA_SEMAPHORE:
+            async with httpx.AsyncClient(timeout=60.0) as client:
+                response = await client.post(
+                    f"{OLLAMA_BASE_URL}/api/embed",
+                    json={"model": EMBED_MODEL, "input": texts, "keep_alive": "5m"},
+                )
+                response.raise_for_status()
+                payload = response.json()
     except httpx.HTTPError:
         return None
     embeddings = payload.get("embeddings")

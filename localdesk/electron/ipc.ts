@@ -39,3 +39,15 @@ export function asId(value: unknown): string {
   }
   return value;
 }
+
+export function assertNoIpcArgs(args: unknown[]): void {
+  if (args.length > 0) {
+    throw new Error("Beklenmeyen IPC argümanı.");
+  }
+}
+
+export function assertIpcArgCount(args: unknown[], expected: number): void {
+  if (args.length !== expected) {
+    throw new Error("Beklenmeyen IPC argümanı.");
+  }
+}

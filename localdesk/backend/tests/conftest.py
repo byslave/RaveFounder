@@ -51,15 +51,35 @@ def write_scanned_like_pdf(path: Path) -> Path:
 
 
 @pytest.fixture(autouse=True)
-def clean_runtime_state():
-    from app.main import CHAT_HISTORY
+def clean_runtime_state(tmp_path: Path, monkeypatch):
+    monkeypatch.setenv("LOCALDESK_DATA_DIR", str(tmp_path / "localdesk-data"))
+    from app import db
     from app.store import store
 
+    db.reset_connection()
+    db.initialize_database()
     store.clear()
-    CHAT_HISTORY.clear()
-    yield
+    from app.auth import create_user, login
+    from fastapi.testclient import TestClient
+
+    user = create_user("test.accountant", "TestPassword1", "accountant")
+    token = login("test.accountant", "TestPassword1")["token"]
+
+    original_request = TestClient.request
+
+    def authenticated_request(self, method, url, **kwargs):
+        headers = dict(kwargs.get("headers") or {})
+        path = str(url)
+        public = path.endswith("/health") or path.endswith("/ready") or path.endswith("/auth/login")
+        if not public and "Authorization" not in headers and "authorization" not in headers:
+            headers["Authorization"] = f"Bearer {token}"
+        kwargs["headers"] = headers
+        return original_request(self, method, url, **kwargs)
+
+    monkeypatch.setattr(TestClient, "request", authenticated_request)
+    yield user
     store.clear()
-    CHAT_HISTORY.clear()
+    db.reset_connection()
 
 
 @pytest.fixture

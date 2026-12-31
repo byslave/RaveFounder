@@ -9,7 +9,7 @@ Bu klasör, depo kökündeki PULSE uygulamasından ve `neden-kaybettim` uygulama
 - OpenAI, Anthropic, Gemini veya Ollama cloud modeli kullanılmaz.
 - PDF içeriği dış servise gönderilmez.
 - Backend yalnızca `127.0.0.1` dinler.
-- Yüklenen PDF metni çıkarıldıktan sonra silinir; belge parçaları yalnızca oturum belleğinde tutulur. Uygulama veya backend yeniden başlatılınca yüklenen belgeler silinir.
+- Yüklenen belgeler, çıkarılmış metin, parçalar, embedding ve sohbetler yerel uygulama veri klasöründe saklanır. Windows varsayılanı `%LOCALAPPDATA%\LocalDesk AI` dizinidir. `LOCALDESK_DATA_DIR` ile değiştirilebilir.
 - Belge metni talimat olarak uygulanmaz.
 - Sayfa referansları model çıktısından değil, retrieval metadata'sından gelir.
 
@@ -80,7 +80,31 @@ LOCALDESK_DEV=0 npm start
 
 Geliştirmede Vite ile çalıştırmak için üç süreç gerekir: backend, `npm --prefix frontend run dev`, ardından `LOCALDESK_DEV=1 npm run build:electron && electron .`
 
-PDF eklemek için sohbet kutusundaki ataş simgesini kullanın veya dosyayı sohbet alanına bırakın. Sol panel başlıktaki ok ile kapanıp açılır. Belge yüklüyken "nasılsın" gibi genel sohbet belge sorusu sayılmaz.
+PDF, Word (.docx) veya Excel (.xlsx) eklemek için sohbet kutusundaki ataş simgesini kullanın veya dosyayı sohbet alanına bırakın. Sol panel başlıktaki ok ile kapanıp açılır. Belge yüklüyken "nasılsın" gibi genel sohbet belge sorusu sayılmaz. Uygulama yeniden açılınca belgeler ve sohbetler geri gelir.
+
+## Merkezi sunucu ve istemci
+
+Phase 5 ile Electron yalnızca istemcidir. Backend ayrı süreç olarak çalışır. İstemci Ollama'ya, veritabanına veya sunucu diskine doğrudan bağlanmaz.
+
+Sunucu varsayılan olarak `127.0.0.1` dinler. Ofis ağı için `LOCALDESK_HOST` açıkça verilmelidir. Uzak istemci adresi HTTPS olmalıdır. Router port yönlendirme önerilmez.
+
+İlk yönetici:
+
+```powershell
+$env:LOCALDESK_BOOTSTRAP_USER = "admin"
+$env:LOCALDESK_BOOTSTRAP_PASSWORD = "degistirilecek-parola"
+$env:LOCALDESK_DATA_DIR = "$env:LOCALAPPDATA\LocalDesk AI"
+cd localdesk\backend
+.\.venv\Scripts\python.exe run.py
+```
+
+İstemci:
+
+```powershell
+cd localdesk
+$env:LOCALDESK_BACKEND_URL = "http://127.0.0.1:8765"
+npm start
+```
 
 ## Windows installer
 
