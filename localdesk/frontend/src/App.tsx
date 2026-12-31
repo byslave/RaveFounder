@@ -25,6 +25,7 @@ type AppStatus = {
   backend_error?: string;
   embed_available?: boolean;
   ocr_available?: boolean;
+  ocr_missing_languages?: string[];
 };
 
 const EMPTY_STATUS: AppStatus = {
@@ -56,7 +57,11 @@ export default function App() {
     if (!status.ollama_available) return "Ollama çalışmıyor. Ollama'yı başlatın.";
     if (!status.model_available) return `${status.model} yüklü değil. Komut: ollama pull ${status.model}`;
     const extras = [
-      status.ocr_available ? "OCR hazır" : "OCR yok",
+      status.ocr_available
+        ? "OCR hazır"
+        : status.ocr_missing_languages?.length
+          ? `OCR dil paketi eksik: ${status.ocr_missing_languages.join(", ")}`
+          : "OCR yok",
       status.embed_available ? "anlamsal arama hazır" : "anlamsal arama kapalı",
     ];
     return `Yerel model hazır: ${status.model} · ${extras.join(" · ")}`;

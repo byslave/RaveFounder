@@ -33,6 +33,9 @@ type AppStatus = {
   embed_model?: string | null;
   embed_available?: boolean;
   ocr_available?: boolean;
+  tesseract_available?: boolean;
+  ocr_languages?: string[];
+  ocr_missing_languages?: string[];
 };
 
 interface LocalDeskApi {

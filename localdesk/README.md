@@ -9,7 +9,7 @@ Bu klasör, depo kökündeki PULSE uygulamasından ve `neden-kaybettim` uygulama
 - OpenAI, Anthropic, Gemini veya Ollama cloud modeli kullanılmaz.
 - PDF içeriği dış servise gönderilmez.
 - Backend yalnızca `127.0.0.1` dinler.
-- Yüklenen PDF metni çıkarıldıktan sonra silinir; belge parçaları yalnızca oturum belleğinde tutulur.
+- Yüklenen PDF metni çıkarıldıktan sonra silinir; belge parçaları yalnızca oturum belleğinde tutulur. Uygulama veya backend yeniden başlatılınca yüklenen belgeler silinir.
 - Belge metni talimat olarak uygulanmaz.
 - Sayfa referansları model çıktısından değil, retrieval metadata'sından gelir.
 
@@ -24,40 +24,56 @@ python3 -m venv .venv
 .venv/bin/pytest
 ```
 
-Windows:
+Windows 11 PowerShell:
 
 ```powershell
 cd localdesk\backend
 python -m venv .venv
-.venv\Scripts\pip install -r requirements.txt
-.venv\Scripts\pytest
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\pytest.exe
 ```
 
-Taranmış PDF için Tesseract gerekir. Windows'ta Tesseract kurulumuna `tur` ve `eng` dil paketlerini ekleyin. `tesseract` PATH üzerinde olmalıdır. Anlamsal arama için:
+Taranmış PDF için Tesseract gerekir. UB Mannheim kurulumunda **Additional language data** altından Turkish (`tur`) seçin. English (`eng`) varsayılan gelir. Uygulama `tesseract` PATH'te yoksa `C:\Program Files\Tesseract-OCR\tesseract.exe` yolunu da arar. Gerekirse:
 
-```bash
-ollama pull bge-m3
+```powershell
+$env:LOCALDESK_TESSERACT = "C:\Program Files\Tesseract-OCR\tesseract.exe"
 ```
 
-Ayrı bir terminalde Ollama:
+Ollama modelleri:
 
-```bash
-set OLLAMA_NO_CLOUD=1
-ollama serve
+```powershell
+$env:OLLAMA_NO_CLOUD = "1"
 ollama pull qwen3:4b
+ollama pull bge-m3
+ollama list
 ```
 
 Masaüstü uygulama:
 
-```bash
+```powershell
 cd localdesk
 npm install
 npm --prefix frontend install
+npm start
+```
+
+Windows ön kontrol:
+
+```powershell
+cd localdesk
+powershell -ExecutionPolicy Bypass -File packaging\windows-test.ps1
 ```
 
 Linux/macOS geliştirme kabuğu için backend sanal ortamı hazır olduktan sonra:
 
 ```bash
+cd localdesk/backend
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/pytest
+cd ..
+npm install
+npm --prefix frontend install
 npm run build
 LOCALDESK_DEV=0 npm start
 ```
@@ -91,6 +107,32 @@ Bu prototip temiz bir Windows ortamında kurulup açılmadan taşınabilir veya 
 - Birden fazla PDF aynı anda tutulur. Çelişen oranlar ayrı kaynaklarla bildirilir.
 - Kaynak satırı modelden değil, retrieval metadata'sından eklenir.
 - Model adı `LOCALDESK_MODEL` ile değiştirilebilir. Varsayılan `qwen3:4b`. Bulut modele geçilmez.
+
+## Windows sorun giderme
+
+Tesseract yoksa durum satırında `OCR yok` görünür. Taranmış PDF yüklenince uygulama Tesseract kurulumunu ister. PowerShell'de:
+
+```powershell
+tesseract --version
+& "C:\Program Files\Tesseract-OCR\tesseract.exe" --list-langs
+```
+
+`tur` veya `eng` yoksa `tur.traineddata` ve `eng.traineddata` dosyalarını `C:\Program Files\Tesseract-OCR\tessdata` klasörüne koyun. Eksik Türkçe paket varken uygulama OCR'yi İngilizceye sessizce düşürmez.
+
+Ollama kapalıysa uygulama `Ollama çalışmıyor` der. Model yoksa:
+
+```powershell
+ollama serve
+ollama pull qwen3:4b
+ollama pull bge-m3
+ollama list
+```
+
+`bge-m3` yoksa sohbet ve anahtar kelime araması çalışır, anlamsal arama kapanır. Embedding isteği başarısız olursa uygulama dış servise geçmez; aynı yerel anahtar kelime aramasına döner. Kontrol:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:11434/api/embed -Method Post -ContentType "application/json" -Body '{"model":"bge-m3","input":"KDV oranı"}'
+```
 
 ## Test belgesi
 

@@ -28,6 +28,7 @@ REQUEST_TIMEOUT_SECONDS = 240.0
 NOT_FOUND_ANSWER = "Bu bilgi yüklenen belgelerde bulunamadı."
 SCANNED_PDF_ERROR = "Bu PDF'den okunabilir metin çıkarılamadı. OCR da metin üretemedi."
 OCR_UNAVAILABLE_ERROR = "Taranmış PDF için yerel Tesseract OCR bulunamadı. Tesseract kurup tur+eng dil paketlerini ekleyin."
+OCR_LANGUAGE_ERROR = "Tesseract bulundu ancak tur veya eng dil paketi eksik. tessdata klasörüne tur.traineddata ve eng.traineddata ekleyin."
 INVALID_PDF_ERROR = "Yalnızca geçerli PDF dosyaları yüklenebilir."
 ENCRYPTED_PDF_ERROR = "Bu PDF parola korumalı. Parolayı kaldırıp yeniden yükleyin."
 FILE_TOO_LARGE_ERROR = "PDF boyutu 15 MB sınırını aşıyor."

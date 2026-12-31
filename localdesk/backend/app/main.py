@@ -32,7 +32,7 @@ from app.intent import is_smalltalk
 from app.ollama_client import OllamaError, chat_with_ollama, embed_texts, get_ollama_status
 from app.pdf_extract import PdfExtractionError, extract_pdf
 from app.hybrid import retrieve_hybrid
-from app.ocr import tesseract_available
+from app.ocr import installed_ocr_languages, missing_ocr_languages, ocr_ready, tesseract_available
 from app.retrieval import chunks_from_pages
 from app.store import store
 
@@ -75,7 +75,10 @@ async def status() -> dict[str, object]:
         "document_count": len(store.list()),
         "embed_model": ollama.get("embed_model"),
         "embed_available": ollama.get("embed_available", False),
-        "ocr_available": tesseract_available(),
+        "ocr_available": ocr_ready(),
+        "tesseract_available": tesseract_available(),
+        "ocr_languages": installed_ocr_languages(),
+        "ocr_missing_languages": missing_ocr_languages(),
     }
 
 

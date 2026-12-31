@@ -9,10 +9,11 @@ from app.config import (
     INVALID_PDF_ERROR,
     MAX_EXTRACTED_CHARS,
     MIN_PAGE_TEXT_CHARS,
+    OCR_LANGUAGE_ERROR,
     OCR_UNAVAILABLE_ERROR,
     SCANNED_PDF_ERROR,
 )
-from app.ocr import OcrError, ocr_page, tesseract_available
+from app.ocr import OcrError, missing_ocr_languages, ocr_page, ocr_ready, tesseract_available
 
 
 class PdfExtractionError(ValueError):
@@ -83,10 +84,10 @@ def extract_pdf(path: Path) -> ExtractionResult:
                         source = "ocr"
                         confidence = ocr.confidence
                         ocr_pages.append(index)
-                except OcrError:
-                    if not cleaned and not tesseract_available():
+                except OcrError as exc:
+                    if not cleaned:
                         document.close()
-                        raise PdfExtractionError(OCR_UNAVAILABLE_ERROR)
+                        raise PdfExtractionError(str(exc)) from exc
             empty = not cleaned
             if empty:
                 empty_pages.append(index)
@@ -114,6 +115,10 @@ def extract_pdf(path: Path) -> ExtractionResult:
 
     if not any(page.text for page in pages):
         if ocr_attempted and not tesseract_available():
+            raise PdfExtractionError(OCR_UNAVAILABLE_ERROR)
+        if ocr_attempted and missing_ocr_languages():
+            raise PdfExtractionError(OCR_LANGUAGE_ERROR)
+        if ocr_attempted and not ocr_ready():
             raise PdfExtractionError(OCR_UNAVAILABLE_ERROR)
         raise PdfExtractionError(SCANNED_PDF_ERROR)
     return ExtractionResult(
