@@ -4,7 +4,7 @@ type Message = {
   id: string;
   role: "user" | "assistant";
   content: string;
-  pages?: number[];
+  sources?: Array<{ filename?: string; page: number }>;
 };
 
 type DocumentInfo = {
@@ -12,6 +12,8 @@ type DocumentInfo = {
   filename: string;
   page_count: number;
   status: string;
+  empty_pages?: number[];
+  truncated?: boolean;
 };
 
 type AppStatus = {
@@ -36,10 +38,11 @@ function cleanError(err: unknown, fallback: string): string {
 
 export default function App() {
   const [status, setStatus] = useState<AppStatus>(EMPTY_STATUS);
-  const [documentInfo, setDocumentInfo] = useState<DocumentInfo | null>(null);
+  const [documents, setDocuments] = useState<DocumentInfo[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [processing, setProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [dragging, setDragging] = useState(false);
@@ -48,8 +51,8 @@ export default function App() {
     if (status.backend_error) return status.backend_error;
     if (status.backend !== "ok") return "Yerel backend hazır değil.";
     if (!status.ollama_available) return "Ollama çalışmıyor. Ollama'yı başlatın.";
-    if (!status.model_available) return "qwen3:4b yüklü değil. Komut: ollama pull qwen3:4b";
-    return "Yerel model hazır.";
+    if (!status.model_available) return `${status.model} yüklü değil. Komut: ollama pull ${status.model}`;
+    return `Yerel model hazır: ${status.model}`;
   }, [status]);
 
   useEffect(() => {
@@ -75,23 +78,25 @@ export default function App() {
     };
   }, []);
 
+  async function refreshDocuments() {
+    const listed = await window.localdesk.listDocuments();
+    setDocuments(listed.documents);
+  }
+
   async function applyUpload(uploaded: DocumentInfo | null) {
     if (!uploaded) return;
-    if (documentInfo) {
-      await window.localdesk.clearDocument(documentInfo.document_id);
-    }
-    setDocumentInfo(uploaded);
+    await refreshDocuments();
   }
 
   async function onUpload() {
     setError(null);
-    setBusy(true);
+    setProcessing(true);
     try {
       await applyUpload(await window.localdesk.pickAndUploadPdf());
     } catch (err) {
       setError(cleanError(err, "PDF yüklenemedi."));
     } finally {
-      setBusy(false);
+      setProcessing(false);
     }
   }
 
@@ -101,13 +106,33 @@ export default function App() {
     const file = event.dataTransfer.files[0];
     if (!file) return;
     setError(null);
-    setBusy(true);
+    setProcessing(true);
     try {
       await applyUpload(await window.localdesk.uploadDroppedPdf(file));
     } catch (err) {
       setError(cleanError(err, "PDF yüklenemedi."));
     } finally {
-      setBusy(false);
+      setProcessing(false);
+    }
+  }
+
+  async function onRemove(documentId: string) {
+    setError(null);
+    try {
+      await window.localdesk.clearDocument(documentId);
+      await refreshDocuments();
+    } catch (err) {
+      setError(cleanError(err, "Belge kaldırılamadı."));
+    }
+  }
+
+  async function onNewConversation() {
+    setError(null);
+    setMessages([]);
+    try {
+      await window.localdesk.resetChat();
+    } catch (err) {
+      setError(cleanError(err, "Sohbet sıfırlanamadı."));
     }
   }
 
@@ -120,8 +145,8 @@ export default function App() {
     setBusy(true);
     setMessages((current) => [...current, { id: crypto.randomUUID(), role: "user", content: text }]);
     try {
-      const result = documentInfo
-        ? await window.localdesk.askDocument(documentInfo.document_id, text)
+      const result = documents.length
+        ? await window.localdesk.askDocuments(text)
         : await window.localdesk.sendChat(text);
       setMessages((current) => [
         ...current,
@@ -129,7 +154,7 @@ export default function App() {
           id: crypto.randomUUID(),
           role: "assistant",
           content: result.answer,
-          pages: result.pages,
+          sources: result.sources,
         },
       ]);
     } catch (err) {
@@ -159,14 +184,28 @@ export default function App() {
         <p className="lede">Belgeler bu bilgisayarda kalır. Bulut modele bağlanılmaz.</p>
 
         <section className="panel">
-          <h2>Belge</h2>
-          {documentInfo ? (
-            <p className="meta">
-              {documentInfo.filename}
-              <span>{documentInfo.page_count} sayfa · hazır</span>
-            </p>
-          ) : (
+          <h2>Belgeler</h2>
+          {processing ? <p className="meta">PDF işleniyor…</p> : null}
+          {documents.length === 0 ? (
             <p className="meta">PDF'yi sohbete sürükleyin veya ataş ile seçin.</p>
+          ) : (
+            <ul className="doc-list">
+              {documents.map((document) => (
+                <li key={document.document_id}>
+                  <div>
+                    <strong>{document.filename}</strong>
+                    <span>
+                      {document.page_count} sayfa · hazır
+                      {document.empty_pages?.length ? ` · boş sayfa: ${document.empty_pages.join(", ")}` : ""}
+                      {document.truncated ? " · metin kısaltıldı" : ""}
+                    </span>
+                  </div>
+                  <button type="button" className="text-button" onClick={() => onRemove(document.document_id)}>
+                    Kaldır
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
         </section>
 
@@ -174,6 +213,10 @@ export default function App() {
           <h2>Durum</h2>
           <p className={status.model_available ? "ok" : "warn"}>{statusLabel}</p>
         </section>
+
+        <button type="button" className="secondary-button" onClick={onNewConversation} disabled={busy}>
+          Yeni sohbet
+        </button>
       </aside>
 
       <main
@@ -204,10 +247,10 @@ export default function App() {
             </button>
           ) : null}
           <div>
-            <h2>{documentInfo ? "Belge soruları" : "Sohbet"}</h2>
+            <h2>{documents.length ? "Belge soruları" : "Sohbet"}</h2>
             <p>
-              {documentInfo
-                ? `${documentInfo.filename} yüklü. PDF'yi değiştirmek için ataşa tıklayın veya yeni dosyayı sürükleyin.`
+              {documents.length
+                ? `${documents.length} belge yüklü. Yanıtlar yalnızca bu belgelerdeki kanıta dayanır.`
                 : "Türkçe yerel sohbet. PDF'yi ataş ile seçin veya sohbete bırakın."}
             </p>
           </div>
@@ -216,13 +259,17 @@ export default function App() {
         <div className="messages">
           {dragging ? <div className="drop-hint">PDF dosyasını buraya bırakın</div> : null}
           {messages.length === 0 ? (
-            <div className="empty">Bir soru yazın. PDF yüklüyse yanıtın altında sayfa referansı görünür.</div>
+            <div className="empty">Bir soru yazın. PDF yüklüyse yanıtın altında kaynak dosya ve sayfa görünür.</div>
           ) : (
             messages.map((message) => (
               <article key={message.id} className={`bubble ${message.role}`}>
                 <p>{message.content}</p>
-                {message.role === "assistant" && message.pages && message.pages.length > 0 ? (
-                  <footer>Kaynak sayfalar: {message.pages.join(", ")}</footer>
+                {message.role === "assistant" && message.sources && message.sources.length > 0 ? (
+                  <footer>
+                    {message.sources
+                      .map((source) => `${source.filename || "belge.pdf"}, Sayfa ${source.page}`)
+                      .join(" · ")}
+                  </footer>
                 ) : null}
               </article>
             ))
@@ -237,7 +284,7 @@ export default function App() {
             type="button"
             className="attach-button"
             onClick={onUpload}
-            disabled={busy}
+            disabled={busy || processing}
             aria-label="PDF ekle"
             title="PDF ekle"
           >

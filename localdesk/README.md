@@ -75,6 +75,16 @@ Installer Ollama'yı ve `qwen3:4b` modelini içermez. Ollama yoksa kurulum yöne
 
 Bu prototip temiz bir Windows ortamında kurulup açılmadan taşınabilir veya üretime hazır sayılmaz.
 
+## Belge zekâsı
+
+- PDF metni sayfa sayfa çıkarılır. Boş sayfalar `empty_pages` olarak bildirilir, sessizce yok sayılmaz.
+- Taranmış PDF için OCR yoktur; uygulama bunu açıkça söyler.
+- Parçalar belge kimliği, dosya adı ve sayfa numarası taşır.
+- Arama yerel BM25 + Türkçe/İngilizce eş anlamlılarla yapılır. `LOCALDESK_EMBED_MODEL` verilirse ve o model Ollama'da varsa gömme kullanılabilir; yoksa yalnızca yerel anahtar kelime araması çalışır.
+- Birden fazla PDF aynı anda tutulur. Çelişen oranlar ayrı kaynaklarla bildirilir.
+- Kaynak satırı modelden değil, retrieval metadata'sından eklenir.
+- Model adı `LOCALDESK_MODEL` ile değiştirilebilir. Varsayılan `qwen3:4b`. Bulut modele geçilmez.
+
 ## Test belgesi
 
 `tests/ornek-belge.pdf` sentetik örnektir. Gerçek müşteri belgesi kullanmayın. On Türkçe soru `tests/questions.json` içindedir; ikisinin yanıtı belgede yoktur.

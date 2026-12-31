@@ -174,6 +174,32 @@ function registerIpc(): void {
     return uploadPdfFromPath(filePath, displayName);
   });
 
+  ipcMain.handle("localdesk:list-documents", async (event) => {
+    assertTrustedSender(event);
+    const response = await backendFetch("/documents");
+    if (!response.ok) throw new Error(await readError(response));
+    return response.json();
+  });
+
+  ipcMain.handle("localdesk:ask-all", async (event, question: unknown) => {
+    assertTrustedSender(event);
+    const text = asText(question, "Soru");
+    const response = await backendFetch("/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question: text }),
+    });
+    if (!response.ok) throw new Error(await readError(response));
+    return response.json();
+  });
+
+  ipcMain.handle("localdesk:reset-chat", async (event) => {
+    assertTrustedSender(event);
+    const response = await backendFetch("/chat/reset", { method: "POST" });
+    if (!response.ok) throw new Error(await readError(response));
+    return response.json();
+  });
+
   ipcMain.handle("localdesk:ask", async (event, documentId: unknown, question: unknown) => {
     assertTrustedSender(event);
     const id = asId(documentId);

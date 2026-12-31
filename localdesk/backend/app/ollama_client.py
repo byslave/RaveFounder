@@ -6,6 +6,7 @@ from typing import Any
 import httpx
 
 from app.config import (
+    EMBED_MODEL,
     MODEL_UNAVAILABLE_ERROR,
     NUM_CTX,
     OLLAMA_BASE_URL,
@@ -41,9 +42,10 @@ def build_chat_payload(
         "messages": messages,
         "stream": False,
         "think": False,
+        "keep_alive": "10m",
         "options": {
             "num_ctx": num_ctx,
-            "temperature": 0.2,
+            "temperature": 0.1,
         },
     }
 
@@ -58,14 +60,17 @@ async def get_ollama_status() -> dict[str, Any]:
             "ollama_available": False,
             "model_available": False,
             "model": OLLAMA_MODEL,
+            "embed_model": EMBED_MODEL or None,
         }
 
     models = [item.get("name", "") for item in response.json().get("models", [])]
-    model_available = any(name == OLLAMA_MODEL or name.startswith(f"{OLLAMA_MODEL}:") or name.startswith("qwen3:4b") for name in models)
+    model_available = _has_model(models, OLLAMA_MODEL)
     return {
         "ollama_available": True,
         "model_available": model_available,
         "model": OLLAMA_MODEL,
+        "embed_model": EMBED_MODEL or None,
+        "embed_available": bool(EMBED_MODEL) and _has_model(models, EMBED_MODEL),
         "models": models,
     }
 
@@ -95,6 +100,34 @@ async def chat_with_ollama(messages: list[dict[str, str]]) -> str:
     if not cleaned:
         raise OllamaError("Yerel model boş yanıt döndürdü. Soruyu kısaltıp yeniden deneyin.")
     return cleaned
+
+
+async def embed_texts(texts: list[str]) -> list[list[float]] | None:
+    if not EMBED_MODEL or not texts:
+        return None
+    status = await get_ollama_status()
+    if not status.get("embed_available"):
+        return None
+    vectors: list[list[float]] = []
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            for text in texts:
+                response = await client.post(
+                    f"{OLLAMA_BASE_URL}/api/embeddings",
+                    json={"model": EMBED_MODEL, "prompt": text},
+                )
+                response.raise_for_status()
+                embedding = response.json().get("embedding")
+                if not isinstance(embedding, list):
+                    return None
+                vectors.append([float(value) for value in embedding])
+    except httpx.HTTPError:
+        return None
+    return vectors
+
+
+def _has_model(models: list[str], expected: str) -> bool:
+    return any(name == expected or name.startswith(f"{expected}:") for name in models)
 
 
 def _with_no_think(messages: list[dict[str, str]]) -> list[dict[str, str]]:

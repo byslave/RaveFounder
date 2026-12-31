@@ -3,12 +3,15 @@
 type SourceRef = {
   page: number;
   excerpt: string;
+  filename?: string;
+  document_id?: string;
 };
 
 type ChatResult = {
   answer: string;
   pages?: number[];
   sources?: SourceRef[];
+  conflict?: boolean;
 };
 
 type DocumentInfo = {
@@ -16,6 +19,8 @@ type DocumentInfo = {
   filename: string;
   page_count: number;
   status: string;
+  empty_pages?: number[];
+  truncated?: boolean;
 };
 
 type AppStatus = {
@@ -24,6 +29,7 @@ type AppStatus = {
   model_available: boolean;
   model: string;
   backend_error?: string;
+  document_count?: number;
 };
 
 interface LocalDeskApi {
@@ -31,8 +37,11 @@ interface LocalDeskApi {
   sendChat: (message: string) => Promise<ChatResult>;
   pickAndUploadPdf: () => Promise<DocumentInfo | null>;
   uploadDroppedPdf: (file: File) => Promise<DocumentInfo>;
+  listDocuments: () => Promise<{ documents: DocumentInfo[] }>;
+  askDocuments: (question: string) => Promise<ChatResult>;
   askDocument: (documentId: string, question: string) => Promise<ChatResult>;
   clearDocument: (documentId: string) => Promise<void>;
+  resetChat: () => Promise<void>;
 }
 
 interface Window {

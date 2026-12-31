@@ -8,7 +8,10 @@ contextBridge.exposeInMainWorld("localdesk", {
     const filePath = webUtils.getPathForFile(file);
     return ipcRenderer.invoke("localdesk:upload-pdf-path", filePath, file.name);
   },
+  listDocuments: () => ipcRenderer.invoke("localdesk:list-documents"),
+  askDocuments: (question: string) => ipcRenderer.invoke("localdesk:ask-all", question),
   askDocument: (documentId: string, question: string) =>
     ipcRenderer.invoke("localdesk:ask", documentId, question),
   clearDocument: (documentId: string) => ipcRenderer.invoke("localdesk:clear-document", documentId),
+  resetChat: () => ipcRenderer.invoke("localdesk:reset-chat"),
 });

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
+import re
 
 from app.config import CHUNK_OVERLAP, CHUNK_SIZE, MAX_CONTEXT_CHARS
 from app.intent import synonyms_for
@@ -13,24 +14,30 @@ from app.turkish import tokenize, tokens_match
 class Chunk:
     page: int
     text: str
+    document_id: str = ""
+    filename: str = ""
+    chunk_id: str = ""
 
 
-def chunks_from_pages(pages: list[PageText]) -> list[Chunk]:
+def chunks_from_pages(
+    pages: list[PageText],
+    *,
+    document_id: str = "",
+    filename: str = "",
+) -> list[Chunk]:
     chunks: list[Chunk] = []
     for page in pages:
-        text = " ".join(page.text.split())
-        if not text:
-            continue
-        if len(text) <= CHUNK_SIZE:
-            chunks.append(Chunk(page=page.page, text=text))
-            continue
-        start = 0
-        while start < len(text):
-            end = min(len(text), start + CHUNK_SIZE)
-            chunks.append(Chunk(page=page.page, text=text[start:end]))
-            if end == len(text):
-                break
-            start = max(end - CHUNK_OVERLAP, start + 1)
+        pieces = _split_page(page.text)
+        for index, piece in enumerate(pieces, start=1):
+            chunks.append(
+                Chunk(
+                    page=page.page,
+                    text=piece,
+                    document_id=document_id,
+                    filename=filename,
+                    chunk_id=f"{document_id}:{page.page}:{index}" if document_id else f"{page.page}:{index}",
+                )
+            )
     return chunks
 
 
@@ -40,7 +47,7 @@ def retrieve(question: str, chunks: list[Chunk], limit: int = 3) -> list[Chunk]:
         return []
 
     document_tokens = [tokenize(chunk.text) for chunk in chunks]
-    avg_len = sum(len(tokens) for tokens in document_tokens) / len(document_tokens)
+    avg_len = sum(len(tokens) for tokens in document_tokens) / max(len(document_tokens), 1)
     doc_freq = _document_frequency(query_tokens, document_tokens)
     scored: list[tuple[float, float, Chunk]] = []
 
@@ -63,6 +70,29 @@ def retrieve(question: str, chunks: list[Chunk], limit: int = 3) -> list[Chunk]:
         selected.append(chunk)
         used_chars += len(chunk.text)
     return selected
+
+
+def _split_page(text: str) -> list[str]:
+    cleaned = " ".join(text.split())
+    if not cleaned:
+        return []
+    paragraphs = [part.strip() for part in re.split(r"\n{2,}", text) if part.strip()]
+    if not paragraphs:
+        paragraphs = [cleaned]
+    pieces: list[str] = []
+    for paragraph in paragraphs:
+        compact = " ".join(paragraph.split())
+        if len(compact) <= CHUNK_SIZE:
+            pieces.append(compact)
+            continue
+        start = 0
+        while start < len(compact):
+            end = min(len(compact), start + CHUNK_SIZE)
+            pieces.append(compact[start:end])
+            if end == len(compact):
+                break
+            start = max(end - CHUNK_OVERLAP, start + 1)
+    return pieces
 
 
 def _document_frequency(query_tokens: list[str], document_tokens: list[list[str]]) -> dict[str, int]:

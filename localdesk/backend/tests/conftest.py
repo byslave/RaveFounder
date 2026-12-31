@@ -50,6 +50,18 @@ def write_scanned_like_pdf(path: Path) -> Path:
     return path
 
 
+@pytest.fixture(autouse=True)
+def clean_runtime_state():
+    from app.main import CHAT_HISTORY
+    from app.store import store
+
+    store.clear()
+    CHAT_HISTORY.clear()
+    yield
+    store.clear()
+    CHAT_HISTORY.clear()
+
+
 @pytest.fixture
 def sample_pdf(tmp_path: Path) -> Path:
     return write_sample_pdf(tmp_path / "ornek-belge.pdf")

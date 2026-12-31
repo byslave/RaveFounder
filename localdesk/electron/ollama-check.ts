@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 
 const OLLAMA_URL = "http://127.0.0.1:11434";
-const MODEL = "qwen3:4b";
+const MODEL = process.env.LOCALDESK_MODEL || "qwen3:4b";
 
 export type OllamaStatus = {
   ollama_available: boolean;

@@ -54,6 +54,8 @@ def test_upload_and_ask_returns_page_references(sample_pdf: Path, monkeypatch):
     assert payload["pages"] == [2]
     assert "yüzde 20" in payload["answer"]
     assert payload["sources"][0]["page"] == 2
+    assert payload["sources"][0]["filename"] == "ornek-belge.pdf"
+    assert "Kaynak: ornek-belge.pdf, Sayfa 2." in payload["answer"]
 
 
 def test_smalltalk_with_loaded_document_uses_general_chat(sample_pdf: Path, monkeypatch):
@@ -99,7 +101,7 @@ def test_ask_returns_not_found_without_calling_model(sample_pdf: Path, monkeypat
     )
     assert answer.status_code == 200
     payload = answer.json()
-    assert payload["answer"] == "Bu bilgi belgede bulunamadı."
+    assert payload["answer"] == "Bu bilgi yüklenen belgelerde bulunamadı."
     assert payload["pages"] == []
     assert called["value"] is False
 
